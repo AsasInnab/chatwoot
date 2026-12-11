@@ -10,6 +10,8 @@ class CloudVoice::Webhook
     end
 
     entries.filter_map do |entry, change, channel|
+      next if change[:field] == 'tracking_events'
+
       if channel && change[:field] == 'calls'
         process(channel.inbox.id, change[:value]) if channel.account.active?
         next

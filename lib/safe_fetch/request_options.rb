@@ -7,6 +7,7 @@ class SafeFetch::RequestOptions
     read_timeout: SafeFetch::DEFAULT_READ_TIMEOUT,
     headers: nil,
     sensitive_headers: [],
+    resolver: SsrfFilter::DEFAULT_RESOLVER,
     http_basic_authentication: nil,
     allowed_content_type_prefixes: SafeFetch::DEFAULT_ALLOWED_CONTENT_TYPE_PREFIXES,
     allowed_content_types: SafeFetch::DEFAULT_ALLOWED_CONTENT_TYPES,
@@ -14,7 +15,7 @@ class SafeFetch::RequestOptions
   }.freeze
 
   attr_reader :allowed_content_type_prefixes, :allowed_content_types, :body, :headers,
-              :http_basic_authentication, :method, :open_timeout, :read_timeout, :sensitive_headers, :uri, :url
+              :http_basic_authentication, :method, :open_timeout, :read_timeout, :resolver, :sensitive_headers, :uri, :url
 
   def initialize(url:, **options)
     config = DEFAULTS.merge(options)
@@ -27,6 +28,7 @@ class SafeFetch::RequestOptions
     @read_timeout = config[:read_timeout]
     @headers = normalize_headers(config[:headers])
     @sensitive_headers = normalize_sensitive_headers(config[:sensitive_headers])
+    @resolver = config[:resolver]
     @http_basic_authentication = config[:http_basic_authentication]
     @allowed_content_type_prefixes = Array(config[:allowed_content_type_prefixes])
     @allowed_content_types = Array(config[:allowed_content_types])
@@ -38,7 +40,7 @@ class SafeFetch::RequestOptions
   end
 
   def filename
-    @filename ||= File.basename(uri.path).presence || "download-#{Time.current.to_i}-#{SecureRandom.hex(4)}"
+    @filename ||= decoded_basename.presence || "download-#{Time.current.to_i}-#{SecureRandom.hex(4)}"
   end
 
   def request_options
@@ -46,6 +48,7 @@ class SafeFetch::RequestOptions
       headers: headers,
       body: body,
       request_proc: request_proc,
+      resolver: resolver,
       sensitive_headers: sensitive_headers,
       http_options: { open_timeout: open_timeout, read_timeout: read_timeout }
     }
@@ -55,11 +58,13 @@ class SafeFetch::RequestOptions
     @validate_content_type
   end
 
-  def resolver
-    SsrfFilter::DEFAULT_RESOLVER
-  end
-
   private
+
+  def decoded_basename
+    raw = File.basename(uri.path)
+    decoded = URI.decode_uri_component(raw)
+    decoded.valid_encoding? && !decoded.match?(/[[:cntrl:]]/) ? decoded : raw
+  end
 
   def default_max_bytes
     limit_mb = GlobalConfigService.load('MAXIMUM_FILE_UPLOAD_SIZE', SafeFetch::DEFAULT_MAX_BYTES_FALLBACK_MB).to_i

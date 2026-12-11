@@ -39,7 +39,7 @@ This task changes live Meta settings. It subscribes the app, updates the phone n
 
 ## Agent workflow
 
-1. Set your availability to Online, open the dashboard and allow microphone access. The dashboard must stay open. A browser may silence the ringtone until the first interaction.
+1. Set your availability to Online with calls enabled, open the dashboard and allow microphone access. The dashboard must stay open. A browser may silence the ringtone until the first interaction.
 2. Answer or decline an incoming call in the floating panel. The first successful answer claims the call. A second agent cannot join it. Each tab handles one call at a time.
 3. To call out, open an existing WhatsApp conversation and select **WhatsApp call**. The server checks [Meta's available actions](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/user-call-permissions). If needed, choose **Ask permission** within the customer service window. Outside the window use an approved permission template through the existing messaging flow. After approval click **WhatsApp call** again. Approval never starts a call automatically.
 4. **Record and transcribe** starts checked for both incoming and outgoing calls when a purpose is configured. Confirm consent or clear the checkbox before answering or dialing. Meta announces the purpose to both parties. Check the private call log after hangup. Separate signed events deliver the recording and transcript, so they may appear at different times.

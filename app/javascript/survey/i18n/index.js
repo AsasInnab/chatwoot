@@ -12,6 +12,7 @@ import fi from './locale/fi.json';
 import fr from './locale/fr.json';
 import he from './locale/he.json';
 import hi from './locale/hi.json';
+import hr from './locale/hr.json';
 import hu from './locale/hu.json';
 import id from './locale/id.json';
 import is from './locale/is.json';
@@ -29,6 +30,7 @@ import pt_BR from './locale/pt_BR.json';
 import ro from './locale/ro.json';
 import ru from './locale/ru.json';
 import sk from './locale/sk.json';
+import sl from './locale/sl.json';
 import sr from './locale/sr.json';
 import sv from './locale/sv.json';
 import ta from './locale/ta.json';
@@ -55,6 +57,7 @@ export default {
   fr,
   he,
   hi,
+  hr,
   hu,
   id,
   is,
@@ -72,6 +75,7 @@ export default {
   ro,
   ru,
   sk,
+  sl,
   sr,
   sv,
   ta,

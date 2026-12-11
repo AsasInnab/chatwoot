@@ -38,11 +38,13 @@ class CloudVoice::Incoming
   def resolve_contact
     phone = @event['from'].to_s.delete_prefix('+').presence
     normalized = Whatsapp::PhoneNumberNormalizationService.new(@inbox).normalize_and_find_contact_by_provider(phone, :cloud) if phone
-    ids = [normalized, phone, @event['from_user_id'], @event['from_parent_user_id']].compact_blank.uniq
+    ids = Whatsapp::IdentitySourceIdOrderer.new(
+      inbox: @inbox, phone_source_id: normalized, source_ids: [@event['from_parent_user_id'], @event['from_user_id']]
+    ).perform
     raise CloudVoice::Invalid if ids.empty?
 
     name = @contact.dig('profile', 'name').presence || ids.first
     attrs = { name: name, phone_number: phone && "+#{phone}" }.compact
-    ContactInboxSourceIdResolver.new(inbox: @inbox, source_ids: ids, contact_attributes: attrs).perform
+    ContactInboxSourceIdResolver.new(inbox: @inbox, source_ids: ids, contact_attributes: attrs, prefer_first_source_id: true).perform
   end
 end
