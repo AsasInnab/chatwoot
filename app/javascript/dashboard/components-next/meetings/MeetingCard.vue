@@ -50,7 +50,7 @@ const month = computed(() =>
       </header>
       <button
         type="button"
-        class="group flex w-full items-center gap-3 px-4 py-4 text-start hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-brand"
+        class="group flex w-full items-center gap-3 rounded-none px-4 py-4 text-start hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-brand"
         :aria-label="t('MEETINGS.VIEW_DETAILS_FOR', { title: meeting.title })"
         :title="t('MEETINGS.DETAILS')"
         aria-haspopup="dialog"
