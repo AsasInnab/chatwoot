@@ -19,6 +19,7 @@ import {
   displayTime,
   localFields,
   localZone,
+  meetingDescriptionTemplate,
   meetingsPath,
   safeMeet,
   statusKey,
@@ -46,6 +47,7 @@ const transcript = ref('');
 const defaults = new Date(
   Math.ceil((Date.now() + 30 * 60000) / (15 * 60000)) * 15 * 60000
 );
+const descriptionTemplate = meetingDescriptionTemplate(t);
 const form = reactive({
   title: t('MEETINGS.DEFAULT_TITLE', {
     name: props.contact.name || t('MEETINGS.DEFAULT_NAME'),
@@ -53,7 +55,7 @@ const form = reactive({
   ...localFields(defaults, zone.value),
   duration: 30,
   email: props.contact.email || '',
-  description: t('MEETINGS.CONSENT'),
+  description: descriptionTemplate.text,
 });
 const base = meetingsPath(props.account, props.conversation);
 const requestStorage = 'cw.meeting.' + props.account + '.' + props.conversation;
@@ -152,7 +154,7 @@ async function saveTime() {
     const params = {
       starts_at: start,
       duration: form.duration,
-      description: form.description,
+      description: descriptionTemplate.forInvitation(form.description),
     };
     if (mode.value === 'reschedule') {
       accept((await window.axios.patch(detailsUrl(), params)).data);
@@ -399,9 +401,9 @@ watch(meeting, scheduleRefresh);
             {{ t('MEETINGS.DESCRIPTION') }}
             <textarea
               v-model="form.description"
-              rows="3"
+              rows="8"
               maxlength="4000"
-              class="mt-1 w-full !mb-0"
+              class="meeting-description mt-1 w-full !mb-0"
               :placeholder="t('MEETINGS.AGENDA')"
             />
             <small class="block font-normal text-n-slate-11">{{
@@ -613,3 +615,9 @@ watch(meeting, scheduleRefresh);
     </dialog>
   </Teleport>
 </template>
+
+<style scoped>
+textarea.meeting-description {
+  height: auto;
+}
+</style>

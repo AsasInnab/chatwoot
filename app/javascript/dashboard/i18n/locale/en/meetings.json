@@ -59,7 +59,11 @@
     "PROVIDER_ERROR": "Google Calendar could not confirm the change. Check the calendar connection, then retry.",
     "INVALID": "Check the meeting details and choose a future time.",
     "CONFIRM": "Hello! Here are the details for {title}.\n\n{when} ({zone})\nDuration: {duration} minutes\nGoogle Meet: {url}",
-    "CONSENT": "An AI notetaker is invited to transcribe this meeting.",
+    "DESCRIPTION_TEMPLATE": "We’ll discuss {topic} and agree on next steps.\n\n{agenda}\n\n{preparation}\n\nAn AI notetaker is invited to prepare a transcript for follow-up.",
+    "TOPIC_PROMPT": "[meeting topic]",
+    "AGENDA_PROMPT": "[Add agenda items or questions]",
+    "PREPARATION_PROMPT": "[Add anything guests should review beforehand]",
+    "TOPIC_FALLBACK": "your priorities",
     "READY": "Meeting booked",
     "EMAIL_SENT": "Calendar invitation requested for {email}",
     "NO_EMAIL": "Share the invitation with the prospect in your conversation.",
@@ -91,6 +95,6 @@
     "BOT_PROMPT": "Join {url} on {when} ({zone}) as a listen-only notetaker. Please disable meeting interactivity. After the call, open {thread} in Chatwoot, choose the meeting “{title}”, and save the full transcript using Add transcript. Share the transcript only in that team-only field.",
     "DESCRIPTION": "Meeting description",
     "AGENDA": "What would you like to cover?",
-    "DESCRIPTION_HELP": "Included in the calendar invitation and the message you share."
+    "DESCRIPTION_HELP": "Personalize the bracketed prompts. Unfilled prompts are removed from the invitation."
   }
 }
