@@ -90,11 +90,8 @@
     "EMAIL_VALID": "Enter a valid email address.",
     "DEFAULT_NAME": "prospect",
     "IDLE": "Not connected",
-    "BOT_REQUEST": "Copy notetaker request",
-    "BOT_COPIED": "Notetaker request copied",
-    "BOT_PROMPT": "Join {url} on {when} ({zone}) as a listen-only notetaker. Please disable meeting interactivity. After the call, open {thread} in Chatwoot, choose the meeting “{title}”, and save the full transcript using Add transcript. Share the transcript only in that team-only field.",
     "DESCRIPTION": "Meeting description",
     "AGENDA": "What would you like to cover?",
-    "DESCRIPTION_HELP": "Personalize the bracketed prompts. Unfilled prompts are removed from the invitation."
+    "DESCRIPTION_HELP": "Included in the calendar event. Unfilled prompts are removed."
   }
 }

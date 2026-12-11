@@ -13,6 +13,7 @@ import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import Button from 'next/button/Button.vue';
+import MeetingJoinLink from './MeetingJoinLink.vue';
 import {
   asMeeting,
   calendarPath,
@@ -213,38 +214,13 @@ async function cancelMeeting() {
 }
 function invitation() {
   const m = meeting.value;
-  return (
-    t('MEETINGS.CONFIRM', {
-      title: m.title,
-      when: when.value,
-      zone: zone.value,
-      duration: m.duration,
-      url: m.meetUrl,
-    }) + (m.description ? '\n\n' + m.description : '')
-  );
-}
-async function copyBotRequest() {
-  const m = meeting.value;
-  const thread =
-    window.location.origin +
-    '/app/accounts/' +
-    props.account +
-    '/conversations/' +
-    props.conversation;
-  try {
-    await copyTextToClipboard(
-      t('MEETINGS.BOT_PROMPT', {
-        url: m.meetUrl,
-        when: when.value,
-        zone: zone.value,
-        thread,
-        title: m.title,
-      })
-    );
-    notice.value = t('MEETINGS.BOT_COPIED');
-  } catch {
-    error.value = t('MEETINGS.ERROR');
-  }
+  return t('MEETINGS.CONFIRM', {
+    title: m.title,
+    when: when.value,
+    zone: zone.value,
+    duration: m.duration,
+    url: m.meetUrl,
+  });
 }
 async function copyInvite() {
   try {
@@ -468,14 +444,8 @@ watch(meeting, scheduleRefresh);
             class="mt-3 flex flex-wrap items-center gap-2"
           >
             <template v-if="safeMeet(meeting.meetUrl)">
-              <a
-                class="inline-flex items-center gap-1 rounded-lg bg-n-brand px-3 py-1.5 text-sm text-white"
-                target="_blank"
-                rel="noopener noreferrer"
-                :href="meeting.meetUrl"
-                >{{ t('MEETINGS.JOIN')
-                }}<span class="i-lucide-arrow-up-right size-4" /></a
-              ><Button
+              <MeetingJoinLink :href="meeting.meetUrl" />
+              <Button
                 sm
                 faded
                 slate
@@ -496,16 +466,6 @@ watch(meeting, scheduleRefresh);
               t('MEETINGS.ABSENT_LINK')
             }}</span>
           </div>
-          <Button
-            v-if="safeMeet(meeting.meetUrl) && meeting.status !== 'cancelled'"
-            class="mt-2"
-            sm
-            ghost
-            slate
-            icon="i-lucide-clipboard"
-            :label="t('MEETINGS.BOT_REQUEST')"
-            @click="copyBotRequest"
-          />
           <section class="mt-5 border-t border-n-weak pt-3">
             <div class="flex items-center justify-between">
               <h4 class="flex items-center gap-2 m-0 text-sm font-semibold">
