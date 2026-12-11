@@ -46,6 +46,16 @@ describe('meeting dialog interactions', () => {
     expect(dialog.find('form').exists()).toBe(false);
   });
 
+  it('places the booking submit outside the scroll body and keeps native form ownership', async () => {
+    const dialog = openDialog(Promise.resolve(calendar));
+    await flushPromises();
+    const form = dialog.get('form').element;
+    const submit = dialog.get('footer button[type="submit"]').element;
+    expect(submit.form).toBe(form);
+    expect(submit.closest('.meeting-body')).toBeNull();
+    expect(submit.closest('footer').parentElement).toBe(dialog.element);
+  });
+
   it('keeps an edited title when a user cancels dismissal, and closes after explicit discard', async () => {
     const dialog = openDialog(Promise.resolve(calendar));
     await flushPromises();

@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import Button from 'next/button/Button.vue';
 import MeetingJoinLink from './MeetingJoinLink.vue';
+import MeetingTranscriptActions from './MeetingTranscriptActions.vue';
 import MeetingTranscriptReader from './MeetingTranscriptReader.vue';
 import {
   asMeeting,
@@ -47,6 +48,7 @@ let outsideStart = false;
 let originalValues = '';
 let lastControl = null;
 const meetingLinkId = useId();
+const editorFormId = useId();
 const meetingLinkInput = ref(null);
 const linkCopied = ref(false);
 const meeting = ref(null);
@@ -403,19 +405,9 @@ watch(meeting, scheduleRefresh);
         />
       </header>
       <div v-if="leaveTarget" class="meeting-body min-h-0 overflow-y-auto p-5">
-        <p class="mb-4 text-sm text-n-slate-11">
+        <p class="m-0 text-sm text-n-slate-11">
           {{ t('MEETINGS.DISCARD_HELP') }}
         </p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <Button
-            sm
-            faded
-            slate
-            :label="t('MEETINGS.KEEP_EDITING')"
-            @click="keepEditing"
-          />
-          <Button sm ruby :label="t('MEETINGS.DISCARD')" @click="discard" />
-        </div>
       </div>
       <div
         v-show="!leaveTarget"
@@ -433,8 +425,7 @@ watch(meeting, scheduleRefresh);
           {{ notice }}
         </p>
         <div v-if="mode === 'loading'">
-          <Button v-if="error" sm :label="t('MEETINGS.RETRY')" @click="load" />
-          <div v-else role="status">
+          <div v-if="!error" role="status">
             <span class="sr-only">{{ t('MEETINGS.LOADING') }}</span>
             <div class="meeting-skeleton" aria-hidden="true">
               <div class="skeleton-field" />
@@ -453,16 +444,11 @@ watch(meeting, scheduleRefresh);
         </div>
         <div v-else-if="mode === 'setup'" class="grid gap-3 text-sm">
           <p class="m-0">{{ t('MEETINGS.UNCONNECTED') }}</p>
-          <a
-            v-if="calendar.admin"
-            class="text-n-blue-11 font-medium"
-            :href="'/app/accounts/' + account + '/settings/general#meetings'"
-            >{{ t('MEETINGS.SETTINGS') }}</a
-          >
-          <p v-else>{{ t('MEETINGS.ADMIN_HELP') }}</p>
+          <p v-if="!calendar.admin">{{ t('MEETINGS.ADMIN_HELP') }}</p>
         </div>
         <form
           v-else-if="['book', 'reschedule'].includes(mode)"
+          :id="editorFormId"
           class="grid gap-3.5"
           @submit.prevent="saveTime"
         >
@@ -548,26 +534,6 @@ watch(meeting, scheduleRefresh);
               t('MEETINGS.DESCRIPTION_HELP')
             }}</small>
           </label>
-          <div
-            class="meeting-form-actions flex justify-end gap-2 border-t border-n-weak bg-n-solid-1 pt-3"
-          >
-            <Button
-              v-if="mode === 'reschedule'"
-              type="button"
-              sm
-              ghost
-              slate
-              :label="t('MEETINGS.BACK')"
-              @click="leave('details')"
-            /><Button
-              type="submit"
-              sm
-              blue
-              :is-loading="busy"
-              :disabled="busy"
-              :label="t(mode === 'book' ? 'MEETINGS.BOOK' : 'MEETINGS.SAVE')"
-            />
-          </div>
         </form>
         <template v-else-if="mode === 'details' && meeting">
           <h3 class="text-lg font-semibold mb-1 break-words">
@@ -636,13 +602,15 @@ watch(meeting, scheduleRefresh);
                   @click="copyMeetingLink"
                 />
               </div>
-              <MeetingJoinLink :href="meeting.meetUrl" />
             </template>
             <span v-else class="text-sm text-n-slate-11">{{
               t('MEETINGS.ABSENT_LINK')
             }}</span>
           </div>
-          <section class="mt-5 border-t border-n-weak pt-3">
+          <section
+            v-if="meeting.status !== 'cancelled'"
+            class="mt-5 border-t border-n-weak pt-3"
+          >
             <div class="flex items-center justify-between">
               <h4 class="flex items-center gap-2 m-0 text-sm font-semibold">
                 <span class="i-lucide-lock-keyhole size-4" />{{
@@ -670,45 +638,15 @@ watch(meeting, scheduleRefresh);
               {{ t('MEETINGS.NO_TRANSCRIPT') }}
             </p>
           </section>
-          <footer
-            v-if="meeting.status !== 'cancelled'"
-            class="flex flex-wrap gap-1 mt-4 border-t border-n-weak pt-3"
-          >
-            <Button
-              sm
-              ghost
-              slate
-              icon="i-lucide-refresh-cw"
-              :aria-label="t('MEETINGS.REFRESH')"
-              :title="t('MEETINGS.REFRESH')"
-              :disabled="busy"
-              @click="refresh()"
-            /><Button
-              sm
-              ghost
-              slate
-              :label="t('MEETINGS.RESCHEDULE')"
-              :disabled="busy"
-              @click="editTime"
-            /><Button
-              sm
-              ghost
-              ruby
-              :label="t('MEETINGS.CANCEL')"
-              :disabled="busy"
-              @click="enter('cancel')"
-            />
-          </footer>
         </template>
         <MeetingTranscriptReader
           v-else-if="mode === 'reader' && meeting"
           :meeting="meeting"
           :when="when"
-          @details="enter('details')"
-          @edit="enter('transcript')"
         />
         <form
           v-else-if="mode === 'transcript'"
+          :id="editorFormId"
           class="grid gap-3"
           @submit.prevent="saveTranscript"
         >
@@ -723,42 +661,149 @@ watch(meeting, scheduleRefresh);
               :placeholder="t('MEETINGS.PLACEHOLDER')"
             />
           </label>
-          <div class="flex justify-end gap-2">
-            <Button
-              sm
-              ghost
-              slate
-              type="button"
-              :label="t('MEETINGS.BACK')"
-              @click="leave(editorBack)"
-            /><Button
-              sm
-              blue
-              type="submit"
-              :label="t('MEETINGS.SAVE_TEXT')"
-              :disabled="busy || !transcript.trim()"
-            />
-          </div>
         </form>
         <div v-else-if="mode === 'cancel'">
           <p class="text-sm">{{ t('MEETINGS.CANCEL_WARNING') }}</p>
-          <div class="flex gap-2 justify-end">
-            <Button
-              sm
-              ghost
-              slate
-              :label="t('MEETINGS.KEEP')"
-              @click="leave('details')"
-            /><Button
-              sm
-              ruby
-              :label="t('MEETINGS.CANCEL')"
-              :disabled="busy"
-              @click="cancelMeeting"
-            />
-          </div>
         </div>
       </div>
+      <footer
+        class="meeting-footer border-t border-n-weak bg-n-solid-1"
+        :class="{ 'reader-footer': mode === 'reader' && !leaveTarget }"
+      >
+        <template v-if="leaveTarget">
+          <Button
+            sm
+            faded
+            slate
+            :label="t('MEETINGS.KEEP_EDITING')"
+            @click="keepEditing"
+          />
+          <Button sm ruby :label="t('MEETINGS.DISCARD')" @click="discard" />
+        </template>
+        <template v-else-if="mode === 'book' || mode === 'reschedule'">
+          <Button
+            v-if="mode === 'reschedule'"
+            type="button"
+            sm
+            ghost
+            slate
+            :label="t('MEETINGS.BACK')"
+            @click="leave('details')"
+          /><Button
+            type="submit"
+            :form="editorFormId"
+            sm
+            blue
+            :is-loading="busy"
+            :disabled="busy"
+            :label="t(mode === 'book' ? 'MEETINGS.BOOK' : 'MEETINGS.SAVE')"
+          />
+        </template>
+        <template v-else-if="mode === 'transcript'">
+          <Button
+            sm
+            ghost
+            slate
+            type="button"
+            :label="t('MEETINGS.BACK')"
+            @click="leave(editorBack)"
+          /><Button
+            sm
+            blue
+            type="submit"
+            :form="editorFormId"
+            :label="t('MEETINGS.SAVE_TEXT')"
+            :disabled="busy || !transcript.trim()"
+          />
+        </template>
+        <template v-else-if="mode === 'cancel'">
+          <Button
+            sm
+            ghost
+            slate
+            :label="t('MEETINGS.KEEP')"
+            @click="leave('details')"
+          /><Button
+            sm
+            ruby
+            :label="t('MEETINGS.CANCEL')"
+            :disabled="busy"
+            @click="cancelMeeting"
+          />
+        </template>
+        <MeetingTranscriptActions
+          v-else-if="mode === 'reader'"
+          :meeting="meeting"
+          @details="enter('details')"
+          @edit="enter('transcript')"
+        />
+        <template
+          v-else-if="mode === 'details' && meeting.status !== 'cancelled'"
+        >
+          <Button
+            sm
+            ghost
+            slate
+            icon="i-lucide-refresh-cw"
+            :aria-label="t('MEETINGS.REFRESH')"
+            :title="t('MEETINGS.REFRESH')"
+            :disabled="busy"
+            @click="refresh()"
+          /><Button
+            sm
+            ghost
+            slate
+            :label="t('MEETINGS.RESCHEDULE')"
+            :disabled="busy"
+            @click="editTime"
+          /><Button
+            sm
+            ghost
+            ruby
+            :label="t('MEETINGS.CANCEL')"
+            :disabled="busy"
+            @click="enter('cancel')"
+          />
+          <MeetingJoinLink
+            v-if="safeMeet(meeting.meetUrl)"
+            :href="meeting.meetUrl"
+          />
+        </template>
+        <Button
+          v-else-if="mode === 'details'"
+          sm
+          faded
+          slate
+          :label="
+            t(
+              meeting.hasTranscript
+                ? 'MEETINGS.READ_TRANSCRIPT'
+                : 'MEETINGS.ADD'
+            )
+          "
+          @click="enter(meeting.hasTranscript ? 'reader' : 'transcript')"
+        />
+        <a
+          v-else-if="mode === 'setup' && calendar.admin"
+          class="text-n-blue-11 font-medium"
+          :href="'/app/accounts/' + account + '/settings/general#meetings'"
+          >{{ t('MEETINGS.SETTINGS') }}</a
+        >
+        <Button
+          v-else-if="mode === 'loading' && error"
+          sm
+          :label="t('MEETINGS.RETRY')"
+          @click="load"
+        />
+        <Button
+          v-else
+          sm
+          ghost
+          slate
+          :label="t('MEETINGS.CLOSE')"
+          @click="leave()"
+        />
+      </footer>
     </dialog>
   </Teleport>
 </template>
@@ -802,11 +847,27 @@ textarea.transcript-editor {
   scrollbar-gutter: stable;
   flex: 1 1 auto;
 }
-.meeting-form-actions {
-  position: sticky;
-  bottom: -1.25rem;
-  margin: 0 -1.25rem -1.25rem;
+.meeting-footer {
+  flex: 0 0 auto;
+  margin-block-start: auto;
   padding: 0.75rem 1.25rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+@media (max-width: 34rem) {
+  .reader-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reader-footer > :is(a, button) {
+    width: 100%;
+    justify-content: center;
+    margin: 0;
+  }
 }
 .meeting-skeleton {
   display: grid;
