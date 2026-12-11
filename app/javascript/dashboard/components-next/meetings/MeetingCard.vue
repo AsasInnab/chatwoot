@@ -29,7 +29,7 @@ const month = computed(() =>
       class="w-full max-w-sm rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
     >
       <header
-        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3"
+        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
       >
         <p
           class="m-0 flex items-center gap-1.5 text-sm font-medium text-n-slate-12"
