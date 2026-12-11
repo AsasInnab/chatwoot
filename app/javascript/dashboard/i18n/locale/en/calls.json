@@ -11,8 +11,13 @@
       "EMPTY": "Enter a purpose to include in the announcement.",
       "SAVE": "Save changes",
       "RESET": "Restore default",
-      "SAVED": "Announcement saved",
-      "ERROR": "Couldn’t save the announcement. Please try again."
+      "PERMISSION_TITLE": "Call permission request",
+      "PERMISSION_DESCRIPTION": "WhatsApp sends this message with the permission prompt when you select Ask permission. Leave it blank to send only the prompt.",
+      "PERMISSION_LABEL": "Message (optional)",
+      "PERMISSION_EMPTY": "Only the WhatsApp permission prompt will be sent.",
+      "PERMISSION_RESET": "Restore default message",
+      "SAVED": "Call settings saved",
+      "ERROR": "Couldn’t save call settings. Please try again."
     },
     "HISTORY": {
       "AGENT": "Agent",

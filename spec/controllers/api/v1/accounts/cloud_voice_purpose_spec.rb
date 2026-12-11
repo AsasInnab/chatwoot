@@ -48,4 +48,19 @@ RSpec.describe 'WhatsApp announcement purpose', type: :request do
     end
     expect(inbox.reload.cloud_voice_purpose).to be_nil
   end
+
+  it 'persists optional message overrides separately from the announcement' do
+    with_modified_env CLOUD_VOICE_INBOX_IDS: inbox.id.to_s do
+      update_purpose('support')
+      ['Can we call?', '', nil].each do |value|
+        patch url, params: { cloud_voice_permission_message: value }, headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('cloud_voice_permission_message' => value, 'cloud_voice_purpose' => 'support')
+        expect(inbox.reload.cloud_voice_permission_message).to eq(value)
+      end
+      patch url, params: { cloud_voice_permission_message: 'x' * 1025 }, headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(inbox.reload.cloud_voice_permission_message).to be_nil
+    end
+  end
 end

@@ -1,5 +1,8 @@
 class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   include Api::V1::InboxesHelper
+
+  CLOUD_VOICE_FIELDS = %w[cloud_voice_purpose cloud_voice_permission_message].freeze
+
   before_action :fetch_inbox, except: [:index, :create]
   before_action :fetch_agent_bot, only: [:set_agent_bot]
   # we are already handling the authorization in fetch inbox
@@ -55,7 +58,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       raise ActiveRecord::Rollback unless continue_update
 
       inbox_params = permitted_params.except(:channel, :csat_config)
-      inbox_params.merge!(cloud_voice_params) if params.key?(:cloud_voice_purpose)
+      inbox_params.merge!(cloud_voice_params)
       inbox_params[:csat_config] = format_csat_config(permitted_params[:csat_config]) if permitted_params[:csat_config].present?
       @inbox.update!(inbox_params)
       update_channel if channel_update_required?
@@ -189,10 +192,11 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def normalized_branded_email_layout = params[:branded_email_layout] == 'null' ? nil : params[:branded_email_layout]
 
   def cloud_voice_params
-    purpose = params[:cloud_voice_purpose]
-    raise ActionController::ParameterMissing, :cloud_voice_purpose unless purpose.nil? || purpose.is_a?(String)
-
-    params.permit(:cloud_voice_purpose)
+    fields = params.slice(*CLOUD_VOICE_FIELDS)
+    fields.each do |key, value|
+      raise ActionController::ParameterMissing, key unless value.nil? || value.is_a?(String)
+    end
+    fields.permit(*CLOUD_VOICE_FIELDS)
   end
 
   def inbox_attributes
@@ -206,7 +210,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
 
   def permitted_params(channel_attributes = [])
     # We will remove this line after fixing https://linear.app/chatwoot/issue/CW-1567/null-value-passed-as-null-string-to-backend
-    params.each { |k, v| params[k] = k != 'cloud_voice_purpose' && v == 'null' ? nil : v }
+    params.each { |k, v| params[k] = nil if v == 'null' && !CLOUD_VOICE_FIELDS.include?(k) }
     params.permit(*inbox_attributes, channel: [:type, *channel_attributes])
   end
 

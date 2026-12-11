@@ -19,8 +19,10 @@ class CloudVoice::Client
 
   def ask(address, text)
     button = 'call_permission_request'
+    interactive = { type: button, action: { name: button } }
+    interactive[:body] = { text: text } if text.present?
     post('messages', messaging_product: 'whatsapp', **recipient(address), recipient_type: 'individual',
-                     type: 'interactive', interactive: { type: button, action: { name: button }, body: { text: text } })
+                     type: 'interactive', interactive: interactive)
   end
 
   def dial(address, sdp, capture)

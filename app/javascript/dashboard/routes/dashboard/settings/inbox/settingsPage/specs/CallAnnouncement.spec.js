@@ -15,6 +15,7 @@ const inbox = {
   id: 52,
   cloud_voice_default_purpose: 'customer support',
   cloud_voice_language: 'en_US',
+  cloud_voice_default_permission_message: 'May we call?',
 };
 const form = override =>
   mount(CallAnnouncement, { props: { inbox: { ...inbox, ...override } } });
@@ -60,6 +61,61 @@ describe('WhatsApp announcement', () => {
       id: 52,
       formData: false,
       cloud_voice_purpose: null,
+    });
+  });
+
+  it('saves an optional message without replacing the recording purpose', async () => {
+    const wrapper = form();
+    const field = wrapper.get('#cloud-voice-permission-message');
+    expect(field.element.value).toBe('May we call?');
+    expect(field.attributes('maxlength')).toBe('1024');
+    await field.setValue('  Can we discuss your order?  ');
+    await wrapper.get('form').trigger('submit');
+    expect(dispatch).toHaveBeenCalledWith('inboxes/updateInbox', {
+      id: 52,
+      formData: false,
+      cloud_voice_permission_message: 'Can we discuss your order?',
+    });
+  });
+
+  it('distinguishes an intentionally blank request from the default', async () => {
+    const wrapper = form();
+    const field = wrapper.get('#cloud-voice-permission-message');
+    await field.setValue('  ');
+    await wrapper.get('form').trigger('submit');
+    expect(dispatch).toHaveBeenCalledWith('inboxes/updateInbox', {
+      id: 52,
+      formData: false,
+      cloud_voice_permission_message: '',
+    });
+    await wrapper.setProps({
+      inbox: { ...inbox, cloud_voice_permission_message: '' },
+    });
+    expect(field.element.value).toBe('');
+    expect(wrapper.get('button[type=submit]').element.disabled).toBe(true);
+    await wrapper.get('button[type=button]').trigger('click');
+    expect(field.element.value).toBe('May we call?');
+    await wrapper.get('form').trigger('submit');
+    expect(dispatch).toHaveBeenLastCalledWith('inboxes/updateInbox', {
+      id: 52,
+      formData: false,
+      cloud_voice_permission_message: null,
+    });
+  });
+
+  it('validates the purpose and submits both edits atomically', async () => {
+    const wrapper = form({ cloud_voice_permission_message: '' });
+    await wrapper.get('#cloud-voice-purpose').setValue('');
+    await wrapper.get('#cloud-voice-permission-message').setValue('Hello');
+    await wrapper.get('form').trigger('submit');
+    expect(dispatch).not.toHaveBeenCalled();
+    await wrapper.get('#cloud-voice-purpose').setValue('support');
+    await wrapper.get('form').trigger('submit');
+    expect(dispatch).toHaveBeenLastCalledWith('inboxes/updateInbox', {
+      id: 52,
+      formData: false,
+      cloud_voice_permission_message: 'Hello',
+      cloud_voice_purpose: 'support',
     });
   });
 });

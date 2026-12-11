@@ -25,4 +25,17 @@ RSpec.describe CloudVoice::Client do
       expect { client.download('222', checksum) { raise 'unsafe download' } }.to raise_error(CloudVoice::ProviderError)
     end
   end
+
+  it 'sends one native call permission prompt with only the requested optional body' do
+    stub_request(:post, %r{https://graph.facebook.com/v[0-9.]+/111/messages})
+      .to_return(body: { messages: [{ id: 'wamid.1' }] }.to_json, headers: { 'Content-Type' => 'application/json' })
+    ['', 'May we call?'].each do |text|
+      client.ask('123456789', text)
+      prompt = { 'type' => 'call_permission_request', 'action' => { 'name' => 'call_permission_request' } }
+      prompt['body'] = { 'text' => text } if text.present?
+      expect(a_request(:post, %r{https://graph.facebook.com/v[0-9.]+/111/messages}).with do |request|
+        JSON.parse(request.body).fetch('interactive') == prompt
+      end).to have_been_made.once
+    end
+  end
 end

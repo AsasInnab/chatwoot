@@ -24,10 +24,12 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
   def request_permission
     raise CloudVoice::Conflict unless @conversation.can_reply? && @client.permissions(address).include?('send_call_permission_request')
 
-    text = I18n.t('cloud_voice.request')
+    # An empty override intentionally sends the native permission prompt alone.
+    text = @conversation.inbox.cloud_voice_permission_message || I18n.t('cloud_voice.request')
     result = @client.ask(address, text)
     @conversation.messages.create!(account_id: Current.account.id, inbox: @conversation.inbox, sender: current_user,
-                                   message_type: :outgoing, source_id: result.fetch('messages').first.fetch('id'), content: text)
+                                   message_type: :outgoing, source_id: result.fetch('messages').first.fetch('id'),
+                                   content: text.presence || I18n.t('cloud_voice.permission_requested'))
     head :ok
   end
 

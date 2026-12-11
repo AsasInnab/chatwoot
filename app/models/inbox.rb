@@ -9,6 +9,7 @@
 #  auto_assignment_config        :jsonb
 #  business_name                 :string
 #  channel_type                  :string
+#  cloud_voice_permission_message :text
 #  cloud_voice_purpose           :string
 #  csat_config                   :jsonb            not null
 #  csat_survey_enabled           :boolean          default(FALSE)
@@ -58,7 +59,9 @@ class Inbox < ApplicationRecord
   validates :greeting_message, length: { maximum: Limits::GREETING_MESSAGE_MAX_LENGTH }
   normalizes :cloud_voice_purpose, with: ->(value) { value.squish }
   validates :cloud_voice_purpose, presence: true, length: { maximum: 250 }, allow_nil: true, if: :will_save_change_to_cloud_voice_purpose?
-  validate :validate_cloud_voice_inbox, if: :will_save_change_to_cloud_voice_purpose?
+  normalizes :cloud_voice_permission_message, with: ->(value) { value.strip }
+  validates :cloud_voice_permission_message, length: { maximum: 1024 }, allow_nil: true, if: :will_save_change_to_cloud_voice_permission_message?
+  validate :validate_cloud_voice_inbox
   validate :ensure_valid_max_assignment_limit
   validate -> { errors.add(:portal_id, :invalid) if portal_id.present? && portal&.account_id != account_id }, if: :will_save_change_to_portal_id?
 
@@ -260,7 +263,11 @@ class Inbox < ApplicationRecord
   end
 
   def validate_cloud_voice_inbox
-    errors.add(:cloud_voice_purpose, :invalid) unless CloudVoice.enabled?(self)
+    return unless will_save_change_to_cloud_voice_purpose? || will_save_change_to_cloud_voice_permission_message?
+    return if CloudVoice.enabled?(self)
+
+    errors.add(:cloud_voice_purpose, :invalid) if will_save_change_to_cloud_voice_purpose?
+    errors.add(:cloud_voice_permission_message, :invalid) if will_save_change_to_cloud_voice_permission_message?
   end
 
   def ensure_valid_max_assignment_limit

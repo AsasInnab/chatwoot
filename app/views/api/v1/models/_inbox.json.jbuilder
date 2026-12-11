@@ -152,6 +152,8 @@ if resource.whatsapp?
     json.cloud_voice_purpose resource.cloud_voice_purpose
     json.cloud_voice_default_purpose CloudVoice.default_purpose
     json.cloud_voice_language CloudVoice.language
+    json.cloud_voice_permission_message resource.cloud_voice_permission_message
+    json.cloud_voice_default_permission_message I18n.t('cloud_voice.request')
   end
   message_templates = resource.channel.try(:message_templates)
   json.message_templates message_templates.is_a?(Array) ? message_templates : []

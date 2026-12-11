@@ -41,6 +41,7 @@ en:
     ended: WhatsApp call ended
     unanswered: Outgoing WhatsApp call not answered
     request: May we call you on WhatsApp to discuss this conversation?
+    permission_requested: WhatsApp call permission requested.
     approved: WhatsApp calling permission granted.
     denied: WhatsApp calling permission declined.
     audio: "WhatsApp call recording #%{id}"
