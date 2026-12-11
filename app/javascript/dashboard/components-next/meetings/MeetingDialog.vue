@@ -19,6 +19,7 @@ import {
   displayTime,
   localFields,
   localZone,
+  meetingDescriptionTemplate,
   meetingsPath,
   safeMeet,
   statusKey,
@@ -46,6 +47,7 @@ const transcript = ref('');
 const defaults = new Date(
   Math.ceil((Date.now() + 30 * 60000) / (15 * 60000)) * 15 * 60000
 );
+const descriptionTemplate = meetingDescriptionTemplate(t);
 const form = reactive({
   title: t('MEETINGS.DEFAULT_TITLE', {
     name: props.contact.name || t('MEETINGS.DEFAULT_NAME'),
@@ -53,7 +55,7 @@ const form = reactive({
   ...localFields(defaults, zone.value),
   duration: 30,
   email: props.contact.email || '',
-  description: t('MEETINGS.DEFAULT_DESCRIPTION'),
+  description: descriptionTemplate.text,
 });
 const base = meetingsPath(props.account, props.conversation);
 const requestStorage = 'cw.meeting.' + props.account + '.' + props.conversation;
@@ -152,7 +154,7 @@ async function saveTime() {
     const params = {
       starts_at: start,
       duration: form.duration,
-      description: form.description,
+      description: descriptionTemplate.forInvitation(form.description),
     };
     if (mode.value === 'reschedule') {
       accept((await window.axios.patch(detailsUrl(), params)).data);
@@ -356,22 +358,25 @@ watch(meeting, scheduleRefresh);
             /></label>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <label class="text-sm font-medium"
-              >{{ t('MEETINGS.ZONE')
-              }}<select v-model="zone" class="!mb-0 mt-1 w-full">
-                <option v-for="z in zones" :key="z">{{ z }}</option>
-              </select></label
-            ><label class="text-sm font-medium"
-              >{{ t('MEETINGS.LENGTH')
-              }}<select
+            <label class="min-w-0 text-sm font-medium">
+              {{ t('MEETINGS.ZONE') }}
+              <select v-model="zone" class="meeting-select !mb-0 mt-1 w-full">
+                <option v-for="z in zones" :key="z" :value="z">
+                  {{ z.replaceAll('_', ' ') }}
+                </option>
+              </select>
+            </label>
+            <label class="min-w-0 text-sm font-medium">
+              {{ t('MEETINGS.LENGTH') }}
+              <select
                 v-model.number="form.duration"
-                class="!mb-0 mt-1 w-full"
+                class="meeting-select !mb-0 mt-1 w-full"
               >
                 <option v-for="n in [15, 30, 45, 60, 90]" :key="n" :value="n">
                   {{ t('MEETINGS.MINUTES', { n }) }}
                 </option>
-              </select></label
-            >
+              </select>
+            </label>
           </div>
           <template v-if="mode === 'book'">
             <label class="text-sm font-medium"
@@ -399,9 +404,9 @@ watch(meeting, scheduleRefresh);
             {{ t('MEETINGS.DESCRIPTION') }}
             <textarea
               v-model="form.description"
-              rows="3"
+              rows="8"
               maxlength="4000"
-              class="mt-1 w-full !mb-0"
+              class="meeting-description mt-1 w-full !mb-0"
               :placeholder="t('MEETINGS.AGENDA')"
             />
             <small class="block font-normal text-n-slate-11">{{
@@ -613,3 +618,31 @@ watch(meeting, scheduleRefresh);
     </dialog>
   </Teleport>
 </template>
+
+<style scoped>
+textarea.meeting-description {
+  height: auto;
+}
+
+select.meeting-select {
+  appearance: none;
+  cursor: pointer;
+  padding-inline-end: 2.25rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2380838d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.625rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+
+:dir(rtl) select.meeting-select {
+  background-position: left 0.625rem center;
+}
+
+@media (forced-colors: active) {
+  select.meeting-select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+</style>
