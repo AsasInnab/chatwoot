@@ -54,6 +54,32 @@ export const statusKey = m => {
   );
 };
 
+export function defaultMeetingTitle(t, contact, calendar) {
+  const guest =
+    contact.name?.trim() ||
+    contact.additional_attributes?.company_name?.trim() ||
+    contact.email?.trim() ||
+    t('MEETINGS.GUEST_NAME');
+  const org = calendar.account_name?.trim();
+  const name = calendar.host_name?.trim();
+  const host =
+    name && org && name !== org
+      ? t('MEETINGS.HOST_WITH_COMPANY', { name, company: org })
+      : name || org || calendar.host_email || calendar.calendar_email;
+  const title = (guestLabel, hostLabel) =>
+    t('MEETINGS.DEFAULT_TITLE', { guest: guestLabel, host: hostLabel });
+  if (title(guest, host).length <= 160) return title(guest, host);
+  // Reserve space for each party when contact or account names are unusually long.
+  const shorten = label =>
+    label.length > 78
+      ? label
+          .slice(0, 77)
+          .replace(/[\uD800-\uDBFF]$/, '')
+          .trimEnd() + '…'
+      : label;
+  return title(shorten(guest), shorten(host));
+}
+
 export function meetingDescriptionTemplate(t) {
   const topic = t('MEETINGS.TOPIC_PROMPT');
   const agenda = t('MEETINGS.AGENDA_PROMPT');

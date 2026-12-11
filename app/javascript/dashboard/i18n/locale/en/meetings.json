@@ -5,7 +5,7 @@
     "SERVICE": "Google Meet",
     "DETAILS": "Meeting details",
     "TITLE": "Meeting title",
-    "DEFAULT_TITLE": "Meeting with {name}",
+    "DEFAULT_TITLE": "{guest} & {host}",
     "DATE": "Date",
     "TIME": "Start time",
     "ZONE": "Time zone",
@@ -81,7 +81,6 @@
     "HEADING": "Schedule",
     "SAVED": "Changes saved",
     "EMAIL_VALID": "Enter a valid email address.",
-    "DEFAULT_NAME": "prospect",
     "IDLE": "Not connected",
     "DESCRIPTION": "Meeting description",
     "AGENDA": "What would you like to cover?",
@@ -89,6 +88,8 @@
     "MEETING_LINK": "Meeting link",
     "COPY_LINK": "Copy link",
     "LINK_COPIED": "Link copied",
-    "COPY_LINK_HELP": "The link is selected. Use your device’s copy command."
+    "COPY_LINK_HELP": "The link is selected. Use your device’s copy command.",
+    "HOST_WITH_COMPANY": "{name} ({company})",
+    "GUEST_NAME": "Guest"
   }
 }

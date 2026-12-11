@@ -6,6 +6,7 @@ import {
   safeMeet,
   statusKey,
   meetingDescriptionTemplate,
+  defaultMeetingTitle,
 } from '../meeting';
 
 describe('meeting times and links', () => {
@@ -65,5 +66,51 @@ describe('meeting invitation description', () => {
     ].forEach(value => {
       expect(forInvitation(value)).toBe(value);
     });
+  });
+});
+
+describe('default booking title', () => {
+  const { t } = createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: { en: messages },
+  }).global;
+  const calendar = {
+    host_name: 'Nick',
+    account_name: 'Indonesia Coffee',
+    calendar_email: 'calendar@example.org',
+  };
+  it('names the guest and the configured host with their company', () => {
+    expect(defaultMeetingTitle(t, { name: ' Maya Chen ' }, calendar)).toBe(
+      'Maya Chen & Nick (Indonesia Coffee)'
+    );
+  });
+  it('uses available identities when profile names are missing', () => {
+    expect(
+      defaultMeetingTitle(
+        t,
+        { additional_attributes: { company_name: 'Acme Coffee' } },
+        { ...calendar, host_name: null }
+      )
+    ).toBe('Acme Coffee & Indonesia Coffee');
+    expect(
+      defaultMeetingTitle(
+        t,
+        { email: 'maya@example.org' },
+        { calendar_email: 'nick@example.org' }
+      )
+    ).toBe('maya@example.org & nick@example.org');
+    expect(
+      defaultMeetingTitle(t, {}, { ...calendar, host_name: 'Indonesia Coffee' })
+    ).toBe('Guest & Indonesia Coffee');
+  });
+  it('keeps both parties within the booking title limit', () => {
+    const title = defaultMeetingTitle(
+      t,
+      { name: 'A'.repeat(200) },
+      { ...calendar, host_name: 'B'.repeat(200) }
+    );
+    expect(title.length).toBeLessThanOrEqual(160);
+    expect(title).toContain(' & B');
   });
 });

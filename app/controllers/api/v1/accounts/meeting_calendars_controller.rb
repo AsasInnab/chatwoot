@@ -3,7 +3,9 @@ class Api::V1::Accounts::MeetingCalendarsController < Api::V1::Accounts::BaseCon
 
   def show
     connection = MeetingCalendar.find_by(account: Current.account)
-    render json: { connected: connection.present?, calendar_email: connection&.calendar_email, host_email: connection&.host_email,
+    host_email = connection&.host_email.presence || connection&.calendar_email
+    host = Current.account.users.find_by(email: host_email.downcase) if host_email.present?
+    render json: { account_name: Current.account.name, host_name: host&.available_name, connected: connection.present?, calendar_email: connection&.calendar_email, host_email: connection&.host_email,
                    admin: Current.account_user&.administrator? == true }
   end
 

@@ -20,6 +20,7 @@ import {
   localFields,
   localZone,
   meetingDescriptionTemplate,
+  defaultMeetingTitle,
   meetingsPath,
   safeMeet,
   statusKey,
@@ -51,9 +52,7 @@ const defaults = new Date(
 );
 const descriptionTemplate = meetingDescriptionTemplate(t);
 const form = reactive({
-  title: t('MEETINGS.DEFAULT_TITLE', {
-    name: props.contact.name || t('MEETINGS.DEFAULT_NAME'),
-  }),
+  title: '',
   ...localFields(defaults, zone.value),
   duration: 30,
   email: props.contact.email || '',
@@ -120,6 +119,9 @@ async function load() {
     }
     const response = await window.axios.get(calendarPath(props.account));
     calendar.value = response.data;
+    if (calendar.value.connected && !form.title) {
+      form.title = defaultMeetingTitle(t, props.contact, calendar.value);
+    }
     enter(calendar.value.connected ? 'book' : 'setup');
   });
 }
