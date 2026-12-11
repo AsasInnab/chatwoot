@@ -94,6 +94,11 @@
     "DISCARD_TITLE": "Discard changes?",
     "DISCARD_HELP": "You have unsaved changes to this meeting.",
     "KEEP_EDITING": "Keep editing",
-    "DISCARD": "Discard changes"
+    "DISCARD": "Discard changes",
+    "READ_TRANSCRIPT": "Read transcript",
+    "COPY_TRANSCRIPT": "Copy text",
+    "EXPORT_TRANSCRIPT": "Download .txt",
+    "TRANSCRIPT_COPIED": "Transcript copied",
+    "TRANSCRIPT_COPY_FAILED": "Clipboard access is unavailable. Use Download .txt to save the full transcript."
   }
 }

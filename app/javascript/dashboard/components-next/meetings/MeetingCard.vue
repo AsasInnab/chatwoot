@@ -103,6 +103,7 @@ const month = computed(() =>
       :account="account"
       :conversation="conversation"
       :meeting-id="meeting.id"
+      :open-transcript="meeting.hasTranscript"
       @close="open = false"
     />
   </li>

@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import Button from 'next/button/Button.vue';
 import MeetingJoinLink from './MeetingJoinLink.vue';
+import MeetingTranscriptReader from './MeetingTranscriptReader.vue';
 import {
   asMeeting,
   calendarPath,
@@ -32,6 +33,7 @@ const props = defineProps({
   conversation: { type: Number, required: true },
   contact: { type: Object, default: () => ({}) },
   meetingId: { type: Number, default: null },
+  openTranscript: { type: Boolean, default: false },
 });
 const emit = defineEmits(['close']);
 const { t } = useI18n();
@@ -77,26 +79,31 @@ const detailsUrl = () => base + '/' + (meeting.value?.id || props.meetingId);
 const when = computed(
   () => meeting.value && displayTime(meeting.value.startsAt, zone.value)
 );
+const existingFrame = props.openTranscript ? 'reader' : 'details';
+const initialFrame = props.meetingId ? existingFrame : 'book';
+const editorBack = computed(() =>
+  meeting.value?.hasTranscript ? 'reader' : 'details'
+);
+const frame = computed(() => {
+  if (leaveTarget.value) return 'compact';
+  if (mode.value === 'loading') return initialFrame;
+  return mode.value;
+});
 const heading = computed(() =>
   t(
     'MEETINGS.' +
       (leaveTarget.value
         ? 'DISCARD_TITLE'
         : {
-            loading: props.meetingId ? 'DETAILS' : 'NEW',
+            reader: 'TRANSCRIPT',
             book: 'NEW',
             reschedule: 'RESCHEDULE',
             transcript: 'TRANSCRIPT',
             cancel: 'CANCEL',
             setup: 'SETUP',
-          }[mode.value] || 'DETAILS')
+          }[frame.value] || 'DETAILS')
   )
 );
-const frame = computed(() => {
-  if (leaveTarget.value) return 'compact';
-  if (mode.value === 'loading') return props.meetingId ? 'details' : 'book';
-  return mode.value;
-});
 function editorValues(view) {
   if (view === 'transcript') return transcript.value;
   if (view === 'book' || view === 'reschedule')
@@ -114,11 +121,13 @@ function enter(view) {
   error.value = '';
   notice.value = '';
 }
-function accept(raw) {
+function accept(raw, view = 'details') {
   if (!alive || closing.value) return;
   meeting.value = asMeeting(raw);
   transcript.value = meeting.value.transcript || '';
-  enter('details');
+  enter(
+    view === 'reader' && meeting.value.hasTranscript ? 'reader' : 'details'
+  );
 }
 async function run(fn, writes = false) {
   if (busy.value || closing.value || !alive) return;
@@ -146,7 +155,7 @@ async function run(fn, writes = false) {
 async function load() {
   await run(async () => {
     if (props.meetingId) {
-      accept((await window.axios.get(detailsUrl())).data);
+      accept((await window.axios.get(detailsUrl())).data, initialFrame);
       return;
     }
     const response = await window.axios.get(calendarPath(props.account));
@@ -199,8 +208,8 @@ function leave(target = 'close') {
     lastControl = document.activeElement;
     leaveTarget.value = target;
     focusHeading();
-  } else if (target === 'details') {
-    enter('details');
+  } else if (target !== 'close') {
+    enter(target);
   } else {
     dismiss();
   }
@@ -212,7 +221,7 @@ function discard() {
   } else {
     leaveTarget.value = '';
     transcript.value = meeting.value?.transcript || '';
-    enter('details');
+    enter(target);
   }
 }
 function onBackdrop(event) {
@@ -304,7 +313,8 @@ async function saveTranscript() {
         await window.axios.post(detailsUrl() + '/transcript', {
           transcript: transcript.value,
         })
-      ).data
+      ).data,
+      'reader'
     );
     notice.value = t('MEETINGS.SAVED');
   }, true);
@@ -361,10 +371,18 @@ watch(meeting, scheduleRefresh);
       >
         <span
           class="flex size-10 items-center justify-center rounded-xl bg-n-teal-9/10 text-n-teal-11"
-          ><span class="i-lucide-video size-5"
+          ><span
+            :class="
+              frame === 'reader' ? 'i-lucide-file-text' : 'i-lucide-video'
+            "
+            class="size-5"
         /></span>
         <div class="flex-1">
-          <p class="m-0 text-xs text-n-slate-11">{{ t('MEETINGS.SERVICE') }}</p>
+          <p class="m-0 text-xs text-n-slate-11">
+            {{
+              t(frame === 'reader' ? 'MEETINGS.PRIVATE' : 'MEETINGS.SERVICE')
+            }}
+          </p>
           <h2
             :id="headingId"
             ref="headingElement"
@@ -636,18 +654,19 @@ watch(meeting, scheduleRefresh);
                 ghost
                 slate
                 :label="
-                  t(meeting.hasTranscript ? 'MEETINGS.EDIT' : 'MEETINGS.ADD')
+                  t(
+                    meeting.hasTranscript
+                      ? 'MEETINGS.READ_TRANSCRIPT'
+                      : 'MEETINGS.ADD'
+                  )
                 "
-                @click="enter('transcript')"
+                @click="enter(meeting.hasTranscript ? 'reader' : 'transcript')"
               />
             </div>
             <p
-              v-if="meeting.hasTranscript"
-              class="max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-sm"
+              v-if="!meeting.hasTranscript"
+              class="my-1 text-xs text-n-slate-11"
             >
-              {{ meeting.transcript }}
-            </p>
-            <p v-else class="my-1 text-xs text-n-slate-11">
               {{ t('MEETINGS.NO_TRANSCRIPT') }}
             </p>
           </section>
@@ -681,6 +700,13 @@ watch(meeting, scheduleRefresh);
             />
           </footer>
         </template>
+        <MeetingTranscriptReader
+          v-else-if="mode === 'reader' && meeting"
+          :meeting="meeting"
+          :when="when"
+          @details="enter('details')"
+          @edit="enter('transcript')"
+        />
         <form
           v-else-if="mode === 'transcript'"
           class="grid gap-3"
@@ -693,7 +719,7 @@ watch(meeting, scheduleRefresh);
               rows="9"
               maxlength="250000"
               required
-              class="mt-2 w-full"
+              class="transcript-editor mt-2 w-full"
               :placeholder="t('MEETINGS.PLACEHOLDER')"
             />
           </label>
@@ -704,7 +730,7 @@ watch(meeting, scheduleRefresh);
               slate
               type="button"
               :label="t('MEETINGS.BACK')"
-              @click="leave('details')"
+              @click="leave(editorBack)"
             /><Button
               sm
               blue
@@ -755,6 +781,15 @@ watch(meeting, scheduleRefresh);
 }
 .meeting-dialog[data-frame='book'] {
   height: min(48rem, var(--available));
+}
+.meeting-dialog[data-frame='reader'],
+.meeting-dialog[data-frame='transcript'] {
+  width: min(42rem, calc(100vw - 1.5rem));
+  height: min(45rem, var(--available));
+}
+textarea.transcript-editor {
+  height: clamp(12rem, 45dvh, 25rem);
+  line-height: 1.65;
 }
 .meeting-dialog[data-frame='details'] {
   height: min(38rem, var(--available));
