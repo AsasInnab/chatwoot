@@ -1,6 +1,8 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import Message from './Message.vue';
+import CallHistoryCard from '../cloudVoice/CallHistoryCard.vue';
+import { groupCallHistory } from '../cloudVoice/callHistory';
 import CampaignMessage from './CampaignMessage.vue';
 import { MESSAGE_TYPES } from './constants.js';
 import { useCamelCase } from 'dashboard/composables/useTransformKeys';
@@ -59,7 +61,7 @@ const allMessages = computed(() => {
 const currentChat = useMapGetter('getSelectedChat');
 
 const timeline = computed(() => {
-  const messages = allMessages.value.map(message => ({
+  const messages = groupCallHistory(allMessages.value).map(message => ({
     key: `message-${message.id}`,
     createdAt: message.createdAt,
     message,
@@ -123,7 +125,7 @@ const fetchReplyMessage = async (messageId, conversationId) => {
  * @returns {Boolean} - Whether the message should be grouped with next
  */
 const shouldGroupWithNext = (current, next) => {
-  if (!next || next.status === 'failed') return false;
+  if (!next || next.callHistory || next.status === 'failed') return false;
 
   const nextSenderId = next.senderId ?? next.sender?.id;
   const currentSenderId = current.senderId ?? current.sender?.id;
@@ -188,10 +190,21 @@ const getInReplyToMessage = parentMessage => {
     <slot name="beforeAll" />
     <template v-for="(entry, index) in timeline" :key="entry.key">
       <slot
-        v-if="firstUnreadId && entry.message?.id === firstUnreadId"
+        v-if="
+          firstUnreadId &&
+          (entry.message?.id === firstUnreadId ||
+            Object.values(entry.message?.callHistory?.parts || {}).some(
+              part => part.id === firstUnreadId
+            ))
+        "
         name="unreadBadge"
       />
       <CampaignMessage v-if="entry.recipient" :recipient="entry.recipient" />
+      <CallHistoryCard
+        v-else-if="entry.message.callHistory"
+        :call="entry.message.callHistory"
+        data-clarity-mask="True"
+      />
       <Message
         v-else
         v-bind="entry.message"

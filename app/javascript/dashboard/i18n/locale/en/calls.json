@@ -1,6 +1,25 @@
 {
   "CLOUD_VOICE": {
     "CALL": "WhatsApp call",
+    "HISTORY": {
+      "INCOMING": "Incoming",
+      "OUTGOING": "Outgoing",
+      "PRIVATE": "Private",
+      "TRANSCRIPT": "Transcript",
+      "DOWNLOAD": "Download JSON",
+      "EMPTY": "No speech was transcribed.",
+      "PENDING": "Processing recording and transcript",
+      "AUDIO_PENDING": "Processing recording",
+      "TEXT_PENDING": "Processing transcript",
+      "RECOVERED": "Transcribed from the recording with Whisper",
+      "MISSED": "Missed call",
+      "DECLINED": "Declined",
+      "UNANSWERED": "No answer",
+      "LIVE": "In progress",
+      "CONNECTING": "Connecting",
+      "DIALING": "Calling",
+      "RINGING": "Ringing"
+    },
     "CODE": "Meta error {code}",
     "DIAL": "Call",
     "CLOSE": "Close",

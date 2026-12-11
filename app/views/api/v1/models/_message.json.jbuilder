@@ -10,6 +10,10 @@ json.content_attributes message.content_attributes
 json.created_at message.created_at.to_i
 json.private message.private
 json.source_id message.source_id
+if message.private? && message.source_id.to_s.start_with?('cloud-voice/')
+  info = message.additional_attributes&.dig('cloud_voice')
+  json.cloud_voice info.slice('direction', 'state', 'seconds', 'capture') if info.is_a?(Hash)
+end
 json.sender message.sender.push_event_data if message.sender
 json.attachments message.attachments.map(&:push_event_data) if message.attachments.present?
 
