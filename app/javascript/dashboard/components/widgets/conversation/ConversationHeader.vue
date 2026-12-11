@@ -8,6 +8,7 @@ import InboxName from '../InboxName.vue';
 import MoreActions from './MoreActions.vue';
 import Avatar from 'next/avatar/Avatar.vue';
 import SLACardLabel from './components/SLACardLabel.vue';
+import MeetingButton from 'dashboard/components-next/meetings/MeetingButton.vue';
 import DialButton from 'dashboard/components-next/cloudVoice/DialButton.vue';
 import ConversationCallButton from './ConversationCallButton.vue';
 import wootConstants from 'dashboard/constants/globals';
@@ -196,6 +197,13 @@ const copyConversationId = async () => {
         :name="currentContact.name"
       />
       <ConversationCallButton v-else :inbox="inbox" :chat="currentChat" />
+      <MeetingButton
+        v-if="currentContact && !currentContact.blocked"
+        :key="accountId + ':' + chat.id"
+        :account="accountId"
+        :conversation="chat.id"
+        :contact="currentContact"
+      />
       <MoreActions :conversation-id="currentChat.id" />
     </div>
   </div>

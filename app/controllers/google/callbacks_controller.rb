@@ -1,5 +1,12 @@
 class Google::CallbacksController < OauthCallbackController
   include GoogleConcern
+  include MeetingCalendarCallback
+
+  def show
+    return connect_meeting_calendar if params[:state].to_s.start_with?('meeting.')
+
+    super
+  end
 
   def find_channel_by_email
     # find by imap_login first, and then by email

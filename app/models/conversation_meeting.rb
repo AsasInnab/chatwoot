@@ -1,0 +1,37 @@
+class ConversationMeeting < ApplicationRecord
+  belongs_to :conversation
+  validates :description, length: { maximum: 4000 }
+  validates :title, presence: true, length: { maximum: 160 }
+  validates :request_key, format: { with: /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i }
+  validates :guest_email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
+  validates :duration, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 1440 }
+  validates :starts_at, presence: true
+  validates :transcript, length: { maximum: 250_000 }, allow_nil: true
+  validate :future_time, if: -> { new_record? || will_save_change_to_starts_at? }
+
+  def event_id
+    Digest::SHA256.hexdigest("cw-meet/#{conversation.account_id}/#{conversation_id}/#{request_key}")
+  end
+
+  def card
+    slice(:id, :title, :guest_email, :host_email, :starts_at, :duration, :description, :status, :meet_url)
+      .merge(has_transcript: transcript.present?)
+  end
+
+  def publish_card!
+    attrs = { content: title, additional_attributes: { 'scheduled_meeting' => card } }
+    if message_id && (message = conversation.messages.find_by(id: message_id, private: true))
+      message.update!(attrs)
+    else
+      message = conversation.messages.create!(attrs.merge(account_id: conversation.account_id, inbox_id: conversation.inbox_id,
+                                                          source_id: "meeting/#{id}", message_type: :outgoing, private: true, sender: Current.user))
+      update!(message_id: message.id)
+    end
+  end
+
+  private
+
+  def future_time
+    errors.add(:starts_at, :invalid) unless starts_at && starts_at > Time.current
+  end
+end

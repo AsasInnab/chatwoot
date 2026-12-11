@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import Message from './Message.vue';
+import MeetingCard from '../meetings/MeetingCard.vue';
 import CallHistoryCard from '../cloudVoice/CallHistoryCard.vue';
 import { groupCallHistory } from '../cloudVoice/callHistory';
 import CampaignMessage from './CampaignMessage.vue';
@@ -207,6 +208,21 @@ const getInReplyToMessage = parentMessage => {
         name="unreadBadge"
       />
       <CampaignMessage v-if="entry.recipient" :recipient="entry.recipient" />
+      <MeetingCard
+        v-else-if="
+          entry.message.private &&
+          !entry.message.contentAttributes?.deleted &&
+          (entry.message.scheduledMeeting ||
+            entry.message.additionalAttributes?.scheduledMeeting) &&
+          entry.message.sourceId?.startsWith('meeting/')
+        "
+        :meeting="
+          entry.message.scheduledMeeting ||
+          entry.message.additionalAttributes.scheduledMeeting
+        "
+        :account="entry.message.accountId"
+        :conversation="entry.message.conversationId"
+      />
       <CallHistoryCard
         v-else-if="entry.message.callHistory"
         :call="entry.message.callHistory"

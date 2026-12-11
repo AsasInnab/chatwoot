@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_11_184620) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -874,6 +874,26 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
     t.index ["phone_number", "account_id"], name: "index_contacts_on_phone_number_and_account_id"
   end
 
+  create_table "conversation_meetings", force: :cascade do |t|
+    t.bigint "conversation_id", null: false
+    t.string "request_key", null: false
+    t.string "calendar_email", null: false
+    t.string "host_email", null: false
+    t.string "guest_email"
+    t.string "title", null: false
+    t.datetime "starts_at", null: false
+    t.integer "duration", null: false
+    t.text "description", default: "", null: false
+    t.string "status", default: "pending", null: false
+    t.string "meet_url"
+    t.bigint "message_id"
+    t.text "transcript"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id", "request_key"], name: "index_conversation_meetings_on_conversation_id_and_request_key", unique: true
+    t.index ["conversation_id"], name: "index_conversation_meetings_on_conversation_id"
+  end
+
   create_table "conversation_monitor_automation_deliveries", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "monitor_id", null: false
@@ -1513,6 +1533,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
     t.index ["user_id"], name: "index_mentions_on_user_id"
   end
 
+  create_table "meeting_calendars", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.text "encrypted_grant", null: false
+    t.string "calendar_email", null: false
+    t.string "host_email"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_meeting_calendars_on_account_id", unique: true
+  end
+
   create_table "messages", id: :serial, force: :cascade do |t|
     t.text "content"
     t.integer "account_id", null: false
@@ -1909,6 +1939,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
   add_foreign_key "campaign_recipients", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "inboxes", on_delete: :cascade
+  add_foreign_key "conversation_meetings", "conversations", on_delete: :cascade
   add_foreign_key "conversation_monitor_daily_usages", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitor_evaluations", "accounts", on_delete: :cascade
   add_foreign_key "conversation_monitor_evaluations", "conversation_monitors", column: "monitor_id", on_delete: :cascade
@@ -1921,6 +1952,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
   add_foreign_key "data_exports", "accounts"
   add_foreign_key "data_exports", "users", column: "initiated_by_id", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "meeting_calendars", "accounts", on_delete: :cascade
   add_foreign_key "shopify_custom_apps", "accounts"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "whatsapp_sync_batches", "inboxes", on_delete: :cascade

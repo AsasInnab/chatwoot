@@ -208,6 +208,12 @@ Rails.application.routes.draw do
               post :filter
             end
             scope module: :conversations do
+              resources :meetings, only: [:create, :show, :update, :destroy] do
+                member do
+                  post :transcript
+                  post :refresh
+                end
+              end
               resources :campaign_history, only: [:index] if ChatwootApp.enterprise?
               resources :messages, only: [:index, :create, :destroy, :update] do
                 post :auto_translate, on: :collection if ChatwootApp.enterprise?
@@ -445,6 +451,10 @@ Rails.application.routes.draw do
 
           namespace :microsoft do
             resource :authorization, only: [:create]
+          end
+
+          resource :meeting_calendar, only: [:show, :update] do
+            post :authorize_google
           end
 
           namespace :google do

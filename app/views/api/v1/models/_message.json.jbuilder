@@ -14,6 +14,10 @@ if message.private? && message.source_id.to_s.start_with?('cloud-voice/')
   info = message.additional_attributes&.dig('cloud_voice')
   json.cloud_voice info.slice('direction', 'state', 'seconds', 'capture') if info.is_a?(Hash)
 end
+if message.private? && message.source_id.to_s.start_with?('meeting/')
+  json.scheduled_meeting message.additional_attributes['scheduled_meeting']
+  json.account_id message.account_id
+end
 json.sender message.sender.push_event_data if message.sender
 json.attachments message.attachments.map(&:push_event_data) if message.attachments.present?
 
