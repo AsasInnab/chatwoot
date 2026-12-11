@@ -90,6 +90,10 @@
     "LINK_COPIED": "Link copied",
     "COPY_LINK_HELP": "The link is selected. Use your device’s copy command.",
     "HOST_WITH_COMPANY": "{name} ({company})",
-    "GUEST_NAME": "Guest"
+    "GUEST_NAME": "Guest",
+    "DISCARD_TITLE": "Discard changes?",
+    "DISCARD_HELP": "You have unsaved changes to this meeting.",
+    "KEEP_EDITING": "Keep editing",
+    "DISCARD": "Discard changes"
   }
 }

@@ -36,8 +36,17 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const { t } = useI18n();
 const dialog = ref(null);
+const headingElement = ref(null);
+const headingId = useId();
+const closing = ref(false);
+const saving = ref(false);
+const leaveTarget = ref('');
+let outsideStart = false;
+let originalValues = '';
+let lastControl = null;
 const meetingLinkId = useId();
 const meetingLinkInput = ref(null);
+const linkCopied = ref(false);
 const meeting = ref(null);
 const calendar = ref(null);
 const mode = ref('loading');
@@ -71,27 +80,49 @@ const when = computed(
 const heading = computed(() =>
   t(
     'MEETINGS.' +
-      ({
-        book: 'NEW',
-        reschedule: 'RESCHEDULE',
-        transcript: 'TRANSCRIPT',
-        cancel: 'CANCEL',
-        setup: 'SETUP',
-      }[mode.value] || 'DETAILS')
+      (leaveTarget.value
+        ? 'DISCARD_TITLE'
+        : {
+            loading: props.meetingId ? 'DETAILS' : 'NEW',
+            book: 'NEW',
+            reschedule: 'RESCHEDULE',
+            transcript: 'TRANSCRIPT',
+            cancel: 'CANCEL',
+            setup: 'SETUP',
+          }[mode.value] || 'DETAILS')
   )
 );
+const frame = computed(() => {
+  if (leaveTarget.value) return 'compact';
+  if (mode.value === 'loading') return props.meetingId ? 'details' : 'book';
+  return mode.value;
+});
+function editorValues(view) {
+  if (view === 'transcript') return transcript.value;
+  if (view === 'book' || view === 'reschedule')
+    return JSON.stringify([form, zone.value]);
+  return '';
+}
+function focusHeading() {
+  nextTick(() => headingElement.value?.focus({ preventScroll: true }));
+}
 function enter(view) {
+  if (mode.value !== view) focusHeading();
   mode.value = view;
+  originalValues = editorValues(view);
+  linkCopied.value = false;
   error.value = '';
   notice.value = '';
 }
 function accept(raw) {
+  if (!alive || closing.value) return;
   meeting.value = asMeeting(raw);
   transcript.value = meeting.value.transcript || '';
   enter('details');
 }
-async function run(fn) {
-  if (busy.value) return;
+async function run(fn, writes = false) {
+  if (busy.value || closing.value || !alive) return;
+  saving.value = writes;
   busy.value = true;
   notice.value = '';
   error.value = '';
@@ -109,6 +140,7 @@ async function run(fn) {
     );
   } finally {
     busy.value = false;
+    saving.value = false;
   }
 }
 async function load() {
@@ -118,6 +150,7 @@ async function load() {
       return;
     }
     const response = await window.axios.get(calendarPath(props.account));
+    if (!alive || closing.value) return;
     calendar.value = response.data;
     if (calendar.value.connected && !form.title) {
       form.title = defaultMeetingTitle(t, props.contact, calendar.value);
@@ -128,14 +161,76 @@ async function load() {
 onMounted(async () => {
   await nextTick();
   dialog.value?.showModal();
+  headingElement.value?.focus({ preventScroll: true });
   await load();
 });
 onBeforeUnmount(() => {
   alive = false;
   clearTimeout(refreshTimer);
 });
-function close() {
-  if (!busy.value) emit('close');
+async function dismiss() {
+  if (saving.value || closing.value) return;
+  closing.value = true;
+  clearTimeout(refreshTimer);
+  await nextTick();
+  const panel = dialog.value;
+  if (!panel) return;
+  await Promise.allSettled(
+    panel.getAnimations().map(animation => animation.finished)
+  );
+  if (!alive) return;
+  panel.close();
+  emit('close');
+}
+function keepEditing() {
+  leaveTarget.value = '';
+  nextTick(() =>
+    (lastControl?.isConnected && dialog.value?.contains(lastControl)
+      ? lastControl
+      : headingElement.value
+    )?.focus({ preventScroll: true })
+  );
+}
+function leave(target = 'close') {
+  if (saving.value || closing.value) return;
+  if (leaveTarget.value) {
+    keepEditing();
+  } else if (originalValues !== editorValues(mode.value)) {
+    lastControl = document.activeElement;
+    leaveTarget.value = target;
+    focusHeading();
+  } else if (target === 'details') {
+    enter('details');
+  } else {
+    dismiss();
+  }
+}
+function discard() {
+  const target = leaveTarget.value;
+  if (target === 'close') {
+    dismiss();
+  } else {
+    leaveTarget.value = '';
+    transcript.value = meeting.value?.transcript || '';
+    enter('details');
+  }
+}
+function onBackdrop(event) {
+  if (event.target !== dialog.value) return false;
+  const { left, right, top, bottom } = dialog.value.getBoundingClientRect();
+  return (
+    event.clientX < left ||
+    event.clientX >= right ||
+    event.clientY < top ||
+    event.clientY >= bottom
+  );
+}
+function startPointer(event) {
+  outsideStart = event.button === 0 && event.isPrimary && onBackdrop(event);
+}
+function clickBackdrop(event) {
+  if (outsideStart && onBackdrop(event)) leave();
+  outsideStart = false;
 }
 function editTime() {
   Object.assign(
@@ -192,13 +287,15 @@ async function saveTime() {
     }
     accept(data);
     notice.value = t('MEETINGS.READY');
-  });
+  }, true);
 }
 async function refresh(manual = true) {
   if (!manual && mode.value !== 'details') return;
-  await run(async () =>
-    accept((await window.axios.post(detailsUrl() + '/refresh')).data)
-  );
+  await run(async () => {
+    const { data } = await window.axios.post(detailsUrl() + '/refresh');
+    if (mode.value === 'details') accept(data);
+    else if (alive && !closing.value) meeting.value = asMeeting(data);
+  });
 }
 async function saveTranscript() {
   await run(async () => {
@@ -210,17 +307,20 @@ async function saveTranscript() {
       ).data
     );
     notice.value = t('MEETINGS.SAVED');
-  });
+  }, true);
 }
 async function cancelMeeting() {
-  await run(async () => accept((await window.axios.delete(detailsUrl())).data));
+  await run(
+    async () => accept((await window.axios.delete(detailsUrl())).data),
+    true
+  );
 }
 async function copyMeetingLink() {
   error.value = '';
-  notice.value = '';
+  linkCopied.value = false;
   try {
     await copyTextToClipboard(meeting.value.meetUrl);
-    notice.value = t('MEETINGS.LINK_COPIED');
+    linkCopied.value = true;
   } catch {
     meetingLinkInput.value?.focus();
     meetingLinkInput.value?.select();
@@ -229,7 +329,12 @@ async function copyMeetingLink() {
 }
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
-  if (alive && meeting.value?.status === 'preparing' && refreshCount < 5) {
+  if (
+    alive &&
+    !closing.value &&
+    meeting.value?.status === 'preparing' &&
+    refreshCount < 5
+  ) {
     refreshCount += 1;
     refreshTimer = setTimeout(() => refresh(false), 3000);
   }
@@ -241,18 +346,31 @@ watch(meeting, scheduleRefresh);
   <Teleport to="body">
     <dialog
       ref="dialog"
-      class="fixed inset-0 m-auto max-h-[90dvh] w-[min(30rem,94vw)] max-w-full overflow-y-auto rounded-2xl border border-n-weak bg-n-solid-1 p-0 text-n-slate-12 shadow-2xl backdrop:bg-black/50"
-      aria-labelledby="meeting-heading"
-      @cancel.prevent="close"
+      class="meeting-dialog rounded-2xl border border-n-weak bg-n-solid-1 p-0 text-n-slate-12 shadow-2xl"
+      :aria-labelledby="headingId"
+      :data-frame="frame"
+      :data-closing="closing"
+      @cancel.prevent="leave()"
+      @pointerdown="startPointer"
+      @click="clickBackdrop"
+      @pointercancel="outsideStart = false"
+      @wheel="onBackdrop($event) && $event.preventDefault()"
     >
-      <header class="flex items-center gap-3 border-b border-n-weak px-5 py-4">
+      <header
+        class="shrink-0 flex items-center gap-3 border-b border-n-weak px-5 py-4"
+      >
         <span
           class="flex size-10 items-center justify-center rounded-xl bg-n-teal-9/10 text-n-teal-11"
           ><span class="i-lucide-video size-5"
         /></span>
         <div class="flex-1">
           <p class="m-0 text-xs text-n-slate-11">{{ t('MEETINGS.SERVICE') }}</p>
-          <h2 id="meeting-heading" class="m-0 text-lg font-semibold">
+          <h2
+            :id="headingId"
+            ref="headingElement"
+            tabindex="-1"
+            class="m-0 text-lg font-semibold outline-none"
+          >
             {{ heading }}
           </h2>
         </div>
@@ -262,11 +380,30 @@ watch(meeting, scheduleRefresh);
           slate
           icon="i-lucide-x"
           :aria-label="t('MEETINGS.CLOSE')"
-          :disabled="busy"
-          @click="close"
+          :disabled="saving"
+          @click="leave()"
         />
       </header>
-      <div class="p-5">
+      <div v-if="leaveTarget" class="meeting-body min-h-0 overflow-y-auto p-5">
+        <p class="mb-4 text-sm text-n-slate-11">
+          {{ t('MEETINGS.DISCARD_HELP') }}
+        </p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button
+            sm
+            faded
+            slate
+            :label="t('MEETINGS.KEEP_EDITING')"
+            @click="keepEditing"
+          />
+          <Button sm ruby :label="t('MEETINGS.DISCARD')" @click="discard" />
+        </div>
+      </div>
+      <div
+        v-show="!leaveTarget"
+        :key="mode"
+        class="meeting-body min-h-0 overflow-y-auto p-5"
+      >
         <p
           v-if="error"
           role="alert"
@@ -279,7 +416,22 @@ watch(meeting, scheduleRefresh);
         </p>
         <div v-if="mode === 'loading'">
           <Button v-if="error" sm :label="t('MEETINGS.RETRY')" @click="load" />
-          <p v-else class="text-sm">{{ t('MEETINGS.LOADING') }}</p>
+          <div v-else role="status">
+            <span class="sr-only">{{ t('MEETINGS.LOADING') }}</span>
+            <div class="meeting-skeleton" aria-hidden="true">
+              <div class="skeleton-field" />
+              <div class="grid grid-cols-2 gap-3">
+                <div class="skeleton-field" />
+                <div class="skeleton-field" />
+              </div>
+              <div v-if="!meetingId" class="grid grid-cols-2 gap-3">
+                <div class="skeleton-field" />
+                <div class="skeleton-field" />
+              </div>
+              <div class="skeleton-field" />
+              <div class="skeleton-field skeleton-long" />
+            </div>
+          </div>
         </div>
         <div v-else-if="mode === 'setup'" class="grid gap-3 text-sm">
           <p class="m-0">{{ t('MEETINGS.UNCONNECTED') }}</p>
@@ -378,7 +530,9 @@ watch(meeting, scheduleRefresh);
               t('MEETINGS.DESCRIPTION_HELP')
             }}</small>
           </label>
-          <div class="flex justify-end gap-2 border-t border-n-weak pt-4">
+          <div
+            class="meeting-form-actions flex justify-end gap-2 border-t border-n-weak bg-n-solid-1 pt-3"
+          >
             <Button
               v-if="mode === 'reschedule'"
               type="button"
@@ -386,7 +540,7 @@ watch(meeting, scheduleRefresh);
               ghost
               slate
               :label="t('MEETINGS.BACK')"
-              @click="enter('details')"
+              @click="leave('details')"
             /><Button
               type="submit"
               sm
@@ -430,12 +584,16 @@ watch(meeting, scheduleRefresh);
           </div>
           <div v-if="meeting.status !== 'cancelled'" class="mt-4">
             <template v-if="safeMeet(meeting.meetUrl)">
-              <label
-                :for="meetingLinkId"
-                class="mb-1 block text-sm font-medium text-n-slate-12"
-              >
-                {{ t('MEETINGS.MEETING_LINK') }}
-              </label>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label
+                  :for="meetingLinkId"
+                  class="!m-0 text-sm font-medium text-n-slate-12"
+                  >{{ t('MEETINGS.MEETING_LINK') }}</label
+                >
+                <span role="status" class="text-xs text-n-teal-11">{{
+                  linkCopied ? t('MEETINGS.LINK_COPIED') : ''
+                }}</span>
+              </div>
               <div
                 class="mb-3 flex items-center gap-1 rounded-lg border border-n-weak bg-n-alpha-1 p-1 focus-within:border-n-brand"
               >
@@ -455,11 +613,7 @@ watch(meeting, scheduleRefresh);
                   slate
                   faded
                   class="shrink-0"
-                  :icon="
-                    notice === t('MEETINGS.LINK_COPIED')
-                      ? 'i-lucide-check'
-                      : 'i-lucide-copy'
-                  "
+                  :icon="linkCopied ? 'i-lucide-check' : 'i-lucide-copy'"
                   :label="t('MEETINGS.COPY_LINK')"
                   @click="copyMeetingLink"
                 />
@@ -550,7 +704,7 @@ watch(meeting, scheduleRefresh);
               slate
               type="button"
               :label="t('MEETINGS.BACK')"
-              @click="enter('details')"
+              @click="leave('details')"
             /><Button
               sm
               blue
@@ -568,7 +722,7 @@ watch(meeting, scheduleRefresh);
               ghost
               slate
               :label="t('MEETINGS.KEEP')"
-              @click="enter('details')"
+              @click="leave('details')"
             /><Button
               sm
               ruby
@@ -584,6 +738,112 @@ watch(meeting, scheduleRefresh);
 </template>
 
 <style scoped>
+.meeting-dialog {
+  --edge: clamp(0.75rem, 5dvh, 3rem);
+  --available: calc(100dvh - 2 * var(--edge));
+  position: fixed;
+  inset: var(--edge) 0 auto;
+  margin: 0 auto;
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: var(--available);
+  overflow: hidden;
+}
+.meeting-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.meeting-dialog[data-frame='book'] {
+  height: min(48rem, var(--available));
+}
+.meeting-dialog[data-frame='details'] {
+  height: min(38rem, var(--available));
+}
+.meeting-dialog::backdrop {
+  background: rgb(15 23 42 / 40%);
+}
+.meeting-body {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  flex: 1 1 auto;
+}
+.meeting-form-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem;
+}
+.meeting-skeleton {
+  display: grid;
+  gap: 1.25rem;
+}
+.skeleton-field::before,
+.skeleton-field::after {
+  content: '';
+  display: block;
+  border-radius: 0.45rem;
+  background: currentColor;
+  opacity: 0.07;
+}
+.skeleton-field::before {
+  width: 40%;
+  max-width: 7rem;
+  height: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.skeleton-field::after {
+  height: 2.5rem;
+}
+.skeleton-long::after {
+  height: 7rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meeting-dialog[open] {
+    animation: meeting-in 150ms ease-out both;
+  }
+  .meeting-dialog[open]::backdrop {
+    animation: meeting-fade 150ms ease-out both;
+  }
+  .meeting-dialog[data-closing='true'] {
+    animation: meeting-out 110ms ease-in both;
+  }
+  .meeting-dialog[data-closing='true']::backdrop {
+    animation: meeting-dim-out 110ms ease-in both;
+  }
+  .meeting-body {
+    animation: meeting-fade 130ms ease-out;
+  }
+}
+@keyframes meeting-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes meeting-out {
+  to {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@keyframes meeting-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes meeting-dim-out {
+  to {
+    opacity: 0;
+  }
+}
+
 textarea.meeting-description {
   height: auto;
 }
