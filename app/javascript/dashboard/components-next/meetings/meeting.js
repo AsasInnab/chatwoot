@@ -53,24 +53,3 @@ export const statusKey = m => {
     }[m.status] || 'PENDING'
   );
 };
-
-export function meetingDescriptionTemplate(t) {
-  const topic = t('MEETINGS.TOPIC_PROMPT');
-  const agenda = t('MEETINGS.AGENDA_PROMPT');
-  const preparation = t('MEETINGS.PREPARATION_PROMPT');
-  const fallback = t('MEETINGS.TOPIC_FALLBACK');
-  return {
-    text: t('MEETINGS.DESCRIPTION_TEMPLATE', { topic, agenda, preparation }),
-    forInvitation(text) {
-      const withTopic = text.replaceAll(topic, fallback);
-      if (!withTopic.includes(agenda) && !withTopic.includes(preparation))
-        return withTopic;
-
-      return withTopic
-        .replaceAll(agenda, '')
-        .replaceAll(preparation, '')
-        .replace(/\n(?:[ \t]*\n){2,}/g, '\n\n')
-        .trim();
-    },
-  };
-}
