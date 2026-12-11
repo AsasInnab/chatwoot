@@ -17,7 +17,7 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
 
   def permission
     actions = @client.permissions(address)
-    render json: CloudVoice.options.merge(allowed: actions.include?('start_call'),
+    render json: CloudVoice.options(@conversation.inbox).merge(allowed: actions.include?('start_call'),
                                           can_request: actions.include?('send_call_permission_request') && @conversation.can_reply?)
   end
 

@@ -77,7 +77,7 @@ class CloudVoice::Client
   def archive(capture)
     return {} unless capture
 
-    settings = CloudVoice.capture
+    settings = CloudVoice.capture(@channel.inbox)
     { recording: settings, transcription: settings }
   end
 

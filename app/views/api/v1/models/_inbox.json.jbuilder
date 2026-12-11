@@ -146,7 +146,13 @@ json.bot_name resource.channel.try(:bot_name) if resource.telegram?
 
 ### WhatsApp Channel
 if resource.whatsapp?
-  json.cloud_voice CloudVoice.enabled?(resource)
+  cloud_voice = CloudVoice.enabled?(resource)
+  json.cloud_voice cloud_voice
+  if cloud_voice && Current.account_user&.administrator?
+    json.cloud_voice_purpose resource.cloud_voice_purpose
+    json.cloud_voice_default_purpose CloudVoice.default_purpose
+    json.cloud_voice_language CloudVoice.language
+  end
   message_templates = resource.channel.try(:message_templates)
   json.message_templates message_templates.is_a?(Array) ? message_templates : []
   json.provider_config resource.channel.try(:provider_config) if Current.account_user&.administrator?

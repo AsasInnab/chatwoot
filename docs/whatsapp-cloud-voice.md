@@ -25,7 +25,9 @@ CLOUD_VOICE_ICE_SERVERS=[]
 ```
 
 - List multiple inbox IDs with commas. An empty list disables the integration.
-- Omitting the purpose hides the recording option. Meta requires a purpose of 1 to 250 characters. Match its language to a [supported announcement locale](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/call-recording/). Meta detects the transcript language independently.
+- Apply the inbox migration with `bundle exec rails db:migrate` before starting the new web and worker images.
+- Administrators can edit the spoken purpose in **Settings > Inboxes > Calls** for each enabled inbox. Saving applies to future incoming and outgoing calls for every agent. Use **Restore default** and save to follow `CLOUD_VOICE_PURPOSE` again.
+- Omitting both the inbox purpose and the server default hides the recording option. Meta requires a purpose of 1 to 250 characters. Match its language to a [supported announcement locale](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/call-recording/). Meta detects the transcript language independently.
 - The empty ICE list uses direct connectivity. If calls fail behind restrictive NAT or corporate firewalls, configure a JSON array of browser RTCIceServer objects for your STUN or TURN service. The browser receives this configuration. Use credentials intended for clients.
 - Set Chatwoot's existing `FRONTEND_URL` to the correct public HTTPS origin. The setup task re-registers the callback URL for this phone number and its WABA subscriptions. Review any other webhook integrations on the same WABA first.
 

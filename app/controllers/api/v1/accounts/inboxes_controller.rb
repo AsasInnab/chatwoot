@@ -55,6 +55,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       raise ActiveRecord::Rollback unless continue_update
 
       inbox_params = permitted_params.except(:channel, :csat_config)
+      inbox_params.merge!(cloud_voice_params) if params.key?(:cloud_voice_purpose)
       inbox_params[:csat_config] = format_csat_config(permitted_params[:csat_config]) if permitted_params[:csat_config].present?
       @inbox.update!(inbox_params)
       update_channel if channel_update_required?
@@ -187,6 +188,13 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
 
   def normalized_branded_email_layout = params[:branded_email_layout] == 'null' ? nil : params[:branded_email_layout]
 
+  def cloud_voice_params
+    purpose = params[:cloud_voice_purpose]
+    raise ActionController::ParameterMissing, :cloud_voice_purpose unless purpose.nil? || purpose.is_a?(String)
+
+    params.permit(:cloud_voice_purpose)
+  end
+
   def inbox_attributes
     [:name, :avatar, :greeting_enabled, :greeting_message, :enable_email_collect, :csat_survey_enabled,
      :enable_auto_assignment, :working_hours_enabled, :out_of_office_message, :timezone, :allow_messages_after_resolved,
@@ -198,7 +206,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
 
   def permitted_params(channel_attributes = [])
     # We will remove this line after fixing https://linear.app/chatwoot/issue/CW-1567/null-value-passed-as-null-string-to-backend
-    params.each { |k, v| params[k] = params[k] == 'null' ? nil : v }
+    params.each { |k, v| params[k] = k != 'cloud_voice_purpose' && v == 'null' ? nil : v }
     params.permit(*inbox_attributes, channel: [:type, *channel_attributes])
   end
 

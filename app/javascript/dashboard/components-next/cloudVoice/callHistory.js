@@ -38,3 +38,24 @@ export function groupCallHistory(messages) {
         : message;
     });
 }
+
+// Meta marks the two audio channels independently of who initiated the call.
+// Recovered recordings have no channel attribution.
+export function transcriptTurns(text, { recovered, agent, customer }) {
+  if (!text) return [];
+  if (recovered) return [{ text }];
+  return text
+    .split(/(?=\[(?:Business|Customer)\])/i)
+    .map(line => {
+      const match = line.match(/^\[(Business|Customer)\]\s*/i);
+      if (!match) return { text: line.trim() };
+      const business = match[1].toLowerCase() === 'business';
+      const name = (business ? agent : customer)?.trim();
+      return {
+        role: business ? 'AGENT' : 'CUSTOMER',
+        name: name && !/^\+?[\d\s().-]+$/.test(name) ? name : '',
+        text: line.slice(match[0].length).trim(),
+      };
+    })
+    .filter(turn => turn.text);
+}

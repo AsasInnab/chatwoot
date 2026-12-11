@@ -8,8 +8,8 @@ namespace :cloud_voice do
     secrets = MetaTokenVerifyConcern::CHANNEL_APP_SECRET_KEYS.filter_map { |key| channel.provider_config[key].presence }
     abort 'Configure the Meta app secret first.' if secrets.empty? && GlobalConfigService.load('WHATSAPP_APP_SECRET', nil).blank?
 
-    CloudVoice.capture if ENV['CLOUD_VOICE_PURPOSE'].present?
-    CloudVoice.options
+    CloudVoice.capture(inbox) if CloudVoice.purpose(inbox)
+    CloudVoice.options(inbox)
     Whatsapp::WebhookSetupService.new(channel).register_callback
     CloudVoice::Client.new(channel).enable
     puts "Calling enabled for inbox #{inbox.id}. Verify the calls subscription in the Meta app dashboard."

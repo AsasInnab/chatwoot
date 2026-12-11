@@ -60,6 +60,13 @@ const allMessages = computed(() => {
 
 const currentChat = useMapGetter('getSelectedChat');
 
+const getContact = useMapGetter('contacts/getContact');
+const contactName = computed(() => {
+  const sender = currentChat.value?.meta?.sender;
+  if (!sender?.id) return '';
+  return getContact.value(sender.id).name ?? sender.name ?? '';
+});
+
 const timeline = computed(() => {
   const messages = groupCallHistory(allMessages.value).map(message => ({
     key: `message-${message.id}`,
@@ -203,6 +210,9 @@ const getInReplyToMessage = parentMessage => {
       <CallHistoryCard
         v-else-if="entry.message.callHistory"
         :call="entry.message.callHistory"
+        :contact-name="
+          entry.message.conversationId === currentChat?.id ? contactName : ''
+        "
         data-clarity-mask="True"
       />
       <Message

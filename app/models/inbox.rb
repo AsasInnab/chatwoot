@@ -9,6 +9,7 @@
 #  auto_assignment_config        :jsonb
 #  business_name                 :string
 #  channel_type                  :string
+#  cloud_voice_purpose           :string
 #  csat_config                   :jsonb            not null
 #  csat_survey_enabled           :boolean          default(FALSE)
 #  email_address                 :string
@@ -55,6 +56,9 @@ class Inbox < ApplicationRecord
   validates :timezone, inclusion: { in: TZInfo::Timezone.all_identifiers }
   validates :out_of_office_message, length: { maximum: Limits::OUT_OF_OFFICE_MESSAGE_MAX_LENGTH }
   validates :greeting_message, length: { maximum: Limits::GREETING_MESSAGE_MAX_LENGTH }
+  normalizes :cloud_voice_purpose, with: ->(value) { value.squish }
+  validates :cloud_voice_purpose, presence: true, length: { maximum: 250 }, allow_nil: true, if: :will_save_change_to_cloud_voice_purpose?
+  validate :validate_cloud_voice_inbox, if: :will_save_change_to_cloud_voice_purpose?
   validate :ensure_valid_max_assignment_limit
   validate -> { errors.add(:portal_id, :invalid) if portal_id.present? && portal&.account_id != account_id }, if: :will_save_change_to_portal_id?
 
@@ -253,6 +257,10 @@ class Inbox < ApplicationRecord
     return if ENV['ENABLE_INBOX_EVENTS'].blank?
 
     Rails.configuration.dispatcher.dispatch(INBOX_UPDATED, Time.zone.now, inbox: self, changed_attributes: previous_changes)
+  end
+
+  def validate_cloud_voice_inbox
+    errors.add(:cloud_voice_purpose, :invalid) unless CloudVoice.enabled?(self)
   end
 
   def ensure_valid_max_assignment_limit

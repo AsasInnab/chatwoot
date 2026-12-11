@@ -3,9 +3,13 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { downloadFile } from '@chatwoot/utils';
 import { messageTimestamp } from 'shared/helpers/timeHelper';
+import { transcriptTurns } from './callHistory';
 import AudioChip from '../message/chips/Audio.vue';
 
-const props = defineProps({ call: { type: Object, required: true } });
+const props = defineProps({
+  call: { type: Object, required: true },
+  contactName: { type: String, default: '' },
+});
 const { t } = useI18n();
 const expanded = ref(false);
 const details = computed(() => props.call.info);
@@ -39,22 +43,17 @@ const transcript = computed(() => {
     ? ''
     : body;
 });
-const turns = computed(() =>
-  transcript.value
-    .split(/(?=\[(?:Business|Customer)\])/i)
-    .filter(line => line.trim())
-    .map(line => {
-      const speaker = line.match(/^\[(Business|Customer)\]\s*/i);
-      return {
-        speaker: speaker?.[1],
-        text: line.slice(speaker?.[0].length || 0).trim(),
-      };
-    })
-);
 const recovered = computed(() =>
   parts.value.transcript?.content
     ?.split('\n', 1)[0]
     .includes('recovered from audio with Whisper')
+);
+const turns = computed(() =>
+  transcriptTurns(transcript.value, {
+    recovered: recovered.value,
+    agent: message.value.sender?.name || message.value.sender?.availableName,
+    customer: props.contactName,
+  })
 );
 const documentUrl = computed(
   () => parts.value.transcript?.attachments?.[0]?.dataUrl
@@ -142,9 +141,12 @@ const download = () =>
           <div class="transcript-body" dir="auto">
             <template v-if="turns.length">
               <div v-for="(turn, index) in turns" :key="index" class="turn">
-                <span v-if="turn.speaker" class="speaker">{{
-                  turn.speaker
-                }}</span>
+                <span v-if="turn.role" class="speaker">
+                  <bdi>{{ turn.name || label(turn.role) }}</bdi>
+                  <span v-if="turn.name" class="font-normal text-n-slate-11">
+                    · {{ label(turn.role) }}
+                  </span>
+                </span>
                 <span>{{ turn.text }}</span>
               </div>
             </template>

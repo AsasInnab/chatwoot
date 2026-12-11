@@ -1,7 +1,22 @@
 {
   "CLOUD_VOICE": {
     "CALL": "WhatsApp call",
+    "ANNOUNCEMENT": {
+      "TITLE": "Recording announcement",
+      "DESCRIPTION": "Both participants hear this before recording and transcription begin. Your changes apply to future incoming and outgoing calls in this inbox.",
+      "LABEL": "Purpose of recording",
+      "PREVIEW": "What both participants hear",
+      "PREFIX": "The audio of this call will be recorded and transcribed for the following purpose:",
+      "LOCALIZED": "WhatsApp introduces the purpose in {language}. Write your text in that language.",
+      "EMPTY": "Enter a purpose to include in the announcement.",
+      "SAVE": "Save changes",
+      "RESET": "Restore default",
+      "SAVED": "Announcement saved",
+      "ERROR": "Couldn’t save the announcement. Please try again."
+    },
     "HISTORY": {
+      "AGENT": "Agent",
+      "CUSTOMER": "Customer",
       "INCOMING": "Incoming",
       "OUTGOING": "Outgoing",
       "PRIVATE": "Private",

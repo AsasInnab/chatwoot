@@ -27,6 +27,7 @@ import ConfigurationPage from './settingsPage/ConfigurationPage.vue';
 import BandwidthConfiguration from './settingsPage/BandwidthConfiguration.vue';
 import InboxReconnectionRequired from './components/InboxReconnectionRequired.vue';
 import VoiceConfigurationPage from './settingsPage/VoiceConfigurationPage.vue';
+import CallAnnouncement from './settingsPage/CallAnnouncement.vue';
 import WhatsappCallingPage from './settingsPage/WhatsappCallingPage.vue';
 import CustomerSatisfactionPage from './settingsPage/CustomerSatisfactionPage.vue';
 import CollaboratorsPage from './settingsPage/CollaboratorsPage.vue';
@@ -67,6 +68,7 @@ export default {
     InboxReconnectionRequired,
     VoiceConfigurationPage,
     WhatsappCallingPage,
+    CallAnnouncement,
     CustomerSatisfactionPage,
     FacebookReauthorize,
     GreetingsEditor,
@@ -299,11 +301,12 @@ export default {
       }
 
       if (
-        this.isAWhatsAppCloudChannel &&
-        this.isFeatureEnabledonAccount(
-          this.accountId,
-          FEATURE_FLAGS.CHANNEL_VOICE
-        )
+        this.inbox.cloud_voice ||
+        (this.isAWhatsAppCloudChannel &&
+          this.isFeatureEnabledonAccount(
+            this.accountId,
+            FEATURE_FLAGS.CHANNEL_VOICE
+          ))
       ) {
         visibleToAllChannelTabs = [
           ...visibleToAllChannelTabs,
@@ -1504,7 +1507,13 @@ export default {
           v-if="selectedTabKey === 'calls-configuration'"
           class="mx-6 max-w-4xl"
         >
+          <CallAnnouncement
+            v-if="inbox.cloud_voice"
+            :key="inbox.id"
+            :inbox="inbox"
+          />
           <WhatsappCallingPage
+            v-else
             :inbox="inbox"
             @open-business-hours="
               onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))

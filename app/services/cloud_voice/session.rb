@@ -59,7 +59,7 @@ class CloudVoice::Session
 
     info[:offer] = sdp('offer') if state == 'ringing'
     info[:answer] = sdp('answer') if attributes['direction'] == 'outgoing'
-    info.merge(CloudVoice.options)
+    info.merge(CloudVoice.options(note.inbox))
   end
 
   def change!(status, **changes)

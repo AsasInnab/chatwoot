@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupCallHistory } from '../callHistory';
+import { groupCallHistory, transcriptTurns } from '../callHistory';
 
 const info = { direction: 'incoming', state: 'ended', seconds: 30 };
 const message = { inboxId: 52, conversationId: 1, private: true };
@@ -65,5 +65,40 @@ describe('Private WhatsApp call history', () => {
       expect(item.id).toBe(session.id);
       expect(Object.values(item.callHistory.parts)).toEqual(parts);
     });
+  });
+});
+
+describe('WhatsApp transcript speakers', () => {
+  it('matches each turn to the call agent and contact, regardless of who speaks first', () => {
+    expect(
+      transcriptTurns('[Customer] Hi [Business] Hello\n[customer] Thanks', {
+        agent: ' Maya ',
+        customer: ' Jo ',
+      })
+    ).toEqual([
+      { role: 'CUSTOMER', name: 'Jo', text: 'Hi' },
+      { role: 'AGENT', name: 'Maya', text: 'Hello' },
+      { role: 'CUSTOMER', name: 'Jo', text: 'Thanks' },
+    ]);
+  });
+
+  it('keeps role fallbacks for blank and phone-only names and leaves unmarked text alone', () => {
+    expect(
+      transcriptTurns('Intro [Business] Hello [Customer] Hi', {
+        agent: ' ',
+        customer: '+1 (555) 010-1234',
+      })
+    ).toEqual([
+      { text: 'Intro' },
+      { role: 'AGENT', name: '', text: 'Hello' },
+      { role: 'CUSTOMER', name: '', text: 'Hi' },
+    ]);
+    expect(transcriptTurns('[Business] Thanks', {})[0].name).toBe('');
+    expect(transcriptTurns('', {})).toEqual([]);
+  });
+
+  it('does not infer speakers from recovered audio', () => {
+    const text = 'Welcome [Customer] Hi';
+    expect(transcriptTurns(text, { recovered: true })).toEqual([{ text }]);
   });
 });
