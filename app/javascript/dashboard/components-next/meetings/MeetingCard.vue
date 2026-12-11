@@ -22,7 +22,8 @@ const month = computed(() =>
 <template>
   <li class="flex justify-end px-1 py-2" data-clarity-mask="True">
     <article
-      class="w-full max-w-sm rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
+      :class="cancelled ? 'max-w-sm' : 'max-w-md'"
+      class="w-full rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
     >
       <header
         class="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-n-slate-11"
