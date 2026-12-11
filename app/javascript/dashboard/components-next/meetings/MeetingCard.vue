@@ -11,7 +11,7 @@ const props = defineProps({
   conversation: Number,
 });
 const { t } = useI18n();
-const open = ref(false);
+const activeView = ref(null);
 const cancelled = computed(() => props.meeting.status === 'cancelled');
 const date = computed(() => new Date(props.meeting.startsAt));
 const month = computed(() =>
@@ -94,17 +94,26 @@ const month = computed(() =>
           :label="
             t(meeting.hasTranscript ? 'MEETINGS.TRANSCRIPT' : 'MEETINGS.MANAGE')
           "
-          @click="open = true"
+          @click="activeView = meeting.hasTranscript ? 'reader' : 'details'"
+        />
+        <Button
+          v-if="!cancelled"
+          sm
+          ghost
+          slate
+          icon="i-lucide-pencil"
+          :label="t('MEETINGS.RESCHEDULE')"
+          @click="activeView = 'reschedule'"
         />
       </footer>
     </article>
     <MeetingDialog
-      v-if="open"
+      v-if="activeView"
       :account="account"
       :conversation="conversation"
       :meeting-id="meeting.id"
-      :open-transcript="meeting.hasTranscript"
-      @close="open = false"
+      :initial-view="activeView"
+      @close="activeView = null"
     />
   </li>
 </template>

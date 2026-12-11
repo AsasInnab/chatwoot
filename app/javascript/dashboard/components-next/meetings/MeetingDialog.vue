@@ -34,7 +34,11 @@ const props = defineProps({
   conversation: { type: Number, required: true },
   contact: { type: Object, default: () => ({}) },
   meetingId: { type: Number, default: null },
-  openTranscript: { type: Boolean, default: false },
+  initialView: {
+    type: String,
+    default: 'details',
+    validator: view => ['details', 'reader', 'reschedule'].includes(view),
+  },
 });
 const emit = defineEmits(['close']);
 const { t } = useI18n();
@@ -81,8 +85,7 @@ const detailsUrl = () => base + '/' + (meeting.value?.id || props.meetingId);
 const when = computed(
   () => meeting.value && displayTime(meeting.value.startsAt, zone.value)
 );
-const existingFrame = props.openTranscript ? 'reader' : 'details';
-const initialFrame = props.meetingId ? existingFrame : 'book';
+const initialFrame = props.meetingId ? props.initialView : 'book';
 const editorBack = computed(() =>
   meeting.value?.hasTranscript ? 'reader' : 'details'
 );
@@ -123,10 +126,25 @@ function enter(view) {
   error.value = '';
   notice.value = '';
 }
+function editTime() {
+  Object.assign(
+    form,
+    localFields(new Date(meeting.value.startsAt), zone.value),
+    {
+      duration: meeting.value.duration,
+      description: meeting.value.description || '',
+    }
+  );
+  enter('reschedule');
+}
 function accept(raw, view = 'details') {
   if (!alive || closing.value) return;
   meeting.value = asMeeting(raw);
   transcript.value = meeting.value.transcript || '';
+  if (view === 'reschedule' && meeting.value.status !== 'cancelled') {
+    editTime();
+    return;
+  }
   enter(
     view === 'reader' && meeting.value.hasTranscript ? 'reader' : 'details'
   );
@@ -242,17 +260,6 @@ function startPointer(event) {
 function clickBackdrop(event) {
   if (outsideStart && onBackdrop(event)) leave();
   outsideStart = false;
-}
-function editTime() {
-  Object.assign(
-    form,
-    localFields(new Date(meeting.value.startsAt), zone.value),
-    {
-      duration: meeting.value.duration,
-      description: meeting.value.description || '',
-    }
-  );
-  enter('reschedule');
 }
 async function saveTime() {
   const start = utcStart(form.date, form.time, zone.value);
