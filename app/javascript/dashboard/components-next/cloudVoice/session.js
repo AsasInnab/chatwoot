@@ -139,6 +139,13 @@ async function sync(session, data) {
   if (session.connected && data.state === 'live') markLive(session);
 }
 
+function canRefresh(session) {
+  return (
+    ['ringing', 'dialing', 'live'].includes(session.state) ||
+    (session.state === 'connecting' && session.waitingToAnswer)
+  );
+}
+
 export async function refresh(account, id, available = false) {
   const current = call.value;
   if (
@@ -147,8 +154,7 @@ export async function refresh(account, id, available = false) {
   )
     return;
   if (!current && !available) return;
-  if (current && !['ringing', 'dialing', 'live'].includes(current.state))
-    return;
+  if (current && !canRefresh(current)) return;
   activeRequest = true;
   try {
     const { data } = await axios.get(path(account, `/${id}`), {
@@ -156,8 +162,7 @@ export async function refresh(account, id, available = false) {
     });
     if (current !== call.value) return;
     if (current) {
-      if (['ringing', 'dialing', 'live'].includes(current.state))
-        await sync(current, data);
+      if (canRefresh(current)) await sync(current, data);
     } else if (data.state === 'ringing' && data.offer) {
       call.value = { ...data, account, capture: Boolean(data.purpose) };
       ringtone = new Audio('/audio/dashboard/ringtone.mp3');
@@ -180,9 +185,12 @@ export async function refresh(account, id, available = false) {
 
 export async function start() {
   const session = call.value;
+  if (!session || !['ready', 'ringing'].includes(session.state)) return;
   const incoming = session.state === 'ringing';
   const local = () => session === call.value && session.state === 'connecting';
   session.state = 'connecting';
+  // Keep watching the ringing call while the browser waits for permission.
+  session.waitingToAnswer = incoming;
   stopRinging();
   try {
     peer = new AudioPeer(
@@ -196,6 +204,8 @@ export async function start() {
     );
     const sdp = await peer.start(session.offer);
     if (!local()) return;
+    // Once prepare starts, its own connecting event must not dismiss this tab.
+    session.waitingToAnswer = false;
     const result = incoming
       ? await post(session, `/${session.id}/prepare`, { sdp })
       : await post(session, '', {

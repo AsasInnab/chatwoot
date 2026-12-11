@@ -22,10 +22,17 @@ function waitFor(peer, event, ready, timeout) {
 
 export class AudioPeer {
   constructor(iceServers, onFailure, onBlocked) {
-    this.peer = new RTCPeerConnection({ iceServers });
+    this.iceServers = iceServers;
+    this.onFailure = onFailure;
+    this.onBlocked = onBlocked;
     this.speaker = new Audio();
     this.speaker.autoplay = true;
     this.speaker.onplaying = () => onBlocked(false);
+  }
+
+  createConnection() {
+    const { iceServers, onBlocked, onFailure } = this;
+    this.peer = new RTCPeerConnection({ iceServers });
     this.peer.ontrack = ({ track }) => {
       this.speaker.srcObject = new MediaStream([track]);
       this.speaker.play().catch(() => onBlocked(true));
@@ -48,6 +55,9 @@ export class AudioPeer {
       this.mic.stop();
       throw new Error('Session closed');
     }
+    // Chrome decides how to expose ICE addresses when the peer is created.
+    // Wait for the microphone grant even on the first call in a fresh tab.
+    this.createConnection();
     if (offer)
       await this.peer.setRemoteDescription({ type: 'offer', sdp: offer });
     this.peer.addTrack(this.mic, stream);
@@ -78,11 +88,12 @@ export class AudioPeer {
   close() {
     this.closed = true;
     clearTimeout(this.disconnectTimer);
-    this.peer.onconnectionstatechange = null;
-    this.peer.ontrack = null;
     this.mic?.stop();
     this.speaker.pause();
     this.speaker.srcObject = null;
+    if (!this.peer) return;
+    this.peer.onconnectionstatechange = null;
+    this.peer.ontrack = null;
     this.peer.close();
   }
 }
