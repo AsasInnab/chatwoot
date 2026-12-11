@@ -635,7 +635,6 @@ export default {
     );
 
     this.fetchAndSetReplyTo();
-    emitter.on(BUS_EVENTS.MEETING_INVITATION, this.insertMeetingInvitation);
     emitter.on(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
 
     // A hacky fix to solve the drag and drop
@@ -653,7 +652,6 @@ export default {
   },
   unmounted() {
     document.removeEventListener('paste', this.onPaste);
-    emitter.off(BUS_EVENTS.MEETING_INVITATION, this.insertMeetingInvitation);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
     emitter.off(
       BUS_EVENTS.NEW_CONVERSATION_MODAL,
@@ -666,30 +664,6 @@ export default {
     );
   },
   methods: {
-    async insertMeetingInvitation({ account, conversation, text }) {
-      if (
-        Number(this.$route.params.accountId) !== account ||
-        this.currentChat.id !== conversation
-      )
-        return;
-      if (
-        !this.canSendPublicReply ||
-        this.effectiveReplyMode !== REPLY_EDITOR_MODES.REPLY
-      ) {
-        try {
-          await navigator.clipboard.writeText(text);
-          useAlert(this.$t('MEETINGS.DRAFT_COPIED'));
-        } catch {
-          useAlert(this.$t('MEETINGS.ERROR_DRAFT'));
-        }
-        return;
-      }
-      this.message = [this.message?.trimEnd(), text]
-        .filter(Boolean)
-        .join('\n\n');
-      this.onFocus();
-      useAlert(this.$t('MEETINGS.DRAFT_READY'));
-    },
     openContactInfoTemplateModal() {
       this.requestContactInfoTemplatesOnly = true;
       this.showWhatsAppTemplatesModal = true;

@@ -9,8 +9,6 @@ import {
   ref,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { emitter } from 'shared/helpers/mitt';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import Button from 'next/button/Button.vue';
 import MeetingJoinLink from './MeetingJoinLink.vue';
@@ -230,14 +228,6 @@ async function copyInvite() {
     error.value = t('MEETINGS.ERROR');
   }
 }
-function draft() {
-  emitter.emit(BUS_EVENTS.MEETING_INVITATION, {
-    account: props.account,
-    conversation: props.conversation,
-    text: invitation(),
-  });
-  close();
-}
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
   if (alive && meeting.value?.status === 'preparing' && refreshCount < 5) {
@@ -446,13 +436,6 @@ watch(meeting, scheduleRefresh);
             <template v-if="safeMeet(meeting.meetUrl)">
               <MeetingJoinLink :href="meeting.meetUrl" />
               <Button
-                sm
-                faded
-                slate
-                icon="i-lucide-message-square"
-                :label="t('MEETINGS.DRAFT')"
-                @click="draft"
-              /><Button
                 sm
                 ghost
                 slate
