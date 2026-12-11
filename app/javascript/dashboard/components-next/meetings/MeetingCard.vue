@@ -13,6 +13,10 @@ const props = defineProps({
 const { t } = useI18n();
 const activeView = ref(null);
 const cancelled = computed(() => props.meeting.status === 'cancelled');
+const canJoin = computed(
+  () =>
+    safeMeet(props.meeting.meetUrl) && statusKey(props.meeting) === 'SCHEDULED'
+);
 const date = computed(() => new Date(props.meeting.startsAt));
 const month = computed(() =>
   date.value.toLocaleDateString(undefined, { month: 'short' })
@@ -24,40 +28,35 @@ const month = computed(() =>
     <article
       class="w-full max-w-sm rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
     >
-      <header class="flex items-start justify-between gap-3 px-4 pt-3">
-        <div class="min-w-0">
-          <p
-            class="m-0 flex items-center gap-1.5 text-sm font-medium text-n-slate-12"
-          >
-            <span
-              aria-hidden="true"
-              class="i-lucide-video size-4 text-n-teal-11"
-            />
-            {{ t('MEETINGS.SERVICE') }}
-          </p>
-          <p class="mt-1 mb-0 flex items-center gap-1 text-xs text-n-slate-11">
-            <span
-              aria-hidden="true"
-              class="i-lucide-lock-keyhole size-3 shrink-0"
-            />
-            {{ t('MEETINGS.CARD_VISIBILITY') }}
-          </p>
-        </div>
-        <Button
-          v-if="!cancelled"
-          sm
-          faded
-          slate
-          class="shrink-0"
-          icon="i-lucide-pencil"
-          :label="t('MEETINGS.EDIT_ACTION')"
-          :aria-label="t('MEETINGS.RESCHEDULE')"
-          :title="t('MEETINGS.RESCHEDULE')"
-          @click="activeView = 'reschedule'"
-        />
+      <header
+        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3"
+      >
+        <p
+          class="m-0 flex items-center gap-1.5 text-sm font-medium text-n-slate-12"
+        >
+          <span
+            aria-hidden="true"
+            class="i-lucide-video size-4 text-n-teal-11"
+          />
+          {{ t('MEETINGS.SERVICE') }}
+        </p>
+        <p class="m-0 flex items-center gap-1 text-xs text-n-slate-11">
+          <span
+            aria-hidden="true"
+            class="i-lucide-lock-keyhole size-3 shrink-0"
+          />
+          {{ t('MEETINGS.CARD_VISIBILITY') }}
+        </p>
       </header>
-      <div class="flex items-center gap-3 px-4 py-4">
-        <div
+      <button
+        type="button"
+        class="group flex w-full items-center gap-3 px-4 py-4 text-start hover:bg-n-alpha-1 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-brand"
+        :aria-label="t('MEETINGS.VIEW_DETAILS_FOR', { title: meeting.title })"
+        :title="t('MEETINGS.DETAILS')"
+        aria-haspopup="dialog"
+        @click="activeView = 'details'"
+      >
+        <span
           class="shrink-0 flex flex-col items-center justify-center w-12 h-14 rounded-lg"
           :class="
             cancelled
@@ -67,21 +66,23 @@ const month = computed(() =>
         >
           <span class="uppercase text-xs font-semibold">{{ month }}</span
           ><span class="text-xl font-semibold">{{ date.getDate() }}</span>
-        </div>
-        <div class="min-w-0">
-          <h4 class="m-0 text-base font-semibold text-n-slate-12 break-words">
+        </span>
+        <span class="min-w-0 flex-1">
+          <span
+            class="block text-base font-semibold text-n-slate-12 break-words"
+          >
             {{ meeting.title }}
-          </h4>
-          <p class="m-0 text-xs text-n-slate-11">
+          </span>
+          <span class="block text-xs text-n-slate-11">
             {{ displayTime(meeting.startsAt) }} ·
             {{ t('MEETINGS.MINUTES', { n: meeting.duration }) }}
-          </p>
-          <p
+          </span>
+          <span
             class="mt-1 mb-0 text-xs font-medium"
             :class="
               cancelled
                 ? 'inline-flex items-center gap-1 rounded-full bg-n-ruby-9/10 px-2 py-0.5 text-n-ruby-11'
-                : 'text-n-teal-11'
+                : 'block text-n-teal-11'
             "
           >
             <span
@@ -90,29 +91,26 @@ const month = computed(() =>
               class="i-lucide-circle-x size-3.5"
             />
             {{ t('MEETINGS.' + statusKey(meeting)) }}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          class="i-lucide-chevron-right size-4 shrink-0 text-n-slate-10 group-hover:text-n-slate-12"
+        />
+      </button>
       <footer
+        v-if="canJoin || meeting.hasTranscript"
         class="flex flex-wrap items-center gap-2 border-t border-n-weak px-4 py-2.5"
       >
-        <MeetingJoinLink
-          v-if="safeMeet(meeting.meetUrl) && statusKey(meeting) === 'SCHEDULED'"
-          :href="meeting.meetUrl"
-        />
+        <MeetingJoinLink v-if="canJoin" :href="meeting.meetUrl" />
         <Button
+          v-if="meeting.hasTranscript"
           sm
           faded
           slate
-          :icon="
-            meeting.hasTranscript
-              ? 'i-lucide-file-text'
-              : 'i-lucide-calendar-days'
-          "
-          :label="
-            t(meeting.hasTranscript ? 'MEETINGS.TRANSCRIPT' : 'MEETINGS.MANAGE')
-          "
-          @click="activeView = meeting.hasTranscript ? 'reader' : 'details'"
+          icon="i-lucide-file-text"
+          :label="t('MEETINGS.TRANSCRIPT')"
+          @click="activeView = 'reader'"
         />
       </footer>
     </article>

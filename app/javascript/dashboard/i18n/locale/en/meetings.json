@@ -101,6 +101,6 @@
     "TRANSCRIPT_COPIED": "Transcript copied",
     "TRANSCRIPT_COPY_FAILED": "Clipboard access is unavailable. Use Download .txt to save the full transcript.",
     "CARD_VISIBILITY": "Only your team can see this card",
-    "EDIT_ACTION": "Edit"
+    "VIEW_DETAILS_FOR": "View meeting details for {title}"
   }
 }
