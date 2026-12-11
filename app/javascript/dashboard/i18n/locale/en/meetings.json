@@ -21,8 +21,6 @@
     "CLOSE": "Close",
     "BACK": "Back",
     "JOIN": "Join meeting",
-    "COPY": "Copy invitation",
-    "COPIED": "Invitation copied",
     "MANAGE": "View meeting",
     "PRIVATE": "Team only",
     "PREPARING": "Preparing Meet link",
@@ -58,7 +56,6 @@
     "ERROR": "Couldn’t complete this request. Please try again.",
     "PROVIDER_ERROR": "Google Calendar could not confirm the change. Check the calendar connection, then retry.",
     "INVALID": "Check the meeting details and choose a future time.",
-    "CONFIRM": "Hello! Here are the details for {title}.\n\n{when} ({zone})\nDuration: {duration} minutes\nGoogle Meet: {url}",
     "DESCRIPTION_TEMPLATE": "We’ll discuss {topic} and agree on next steps.\n\n{agenda}\n\n{preparation}\n\nA notetaker is invited to prepare a transcript for follow-up.",
     "TOPIC_PROMPT": "[meeting topic]",
     "AGENDA_PROMPT": "[Add agenda items or questions]",
@@ -88,6 +85,10 @@
     "IDLE": "Not connected",
     "DESCRIPTION": "Meeting description",
     "AGENDA": "What would you like to cover?",
-    "DESCRIPTION_HELP": "Included in the calendar event. Unfilled prompts are removed."
+    "DESCRIPTION_HELP": "Included in the calendar event. Unfilled prompts are removed.",
+    "MEETING_LINK": "Meeting link",
+    "COPY_LINK": "Copy link",
+    "LINK_COPIED": "Link copied",
+    "COPY_LINK_HELP": "The link is selected. Use your device’s copy command."
   }
 }

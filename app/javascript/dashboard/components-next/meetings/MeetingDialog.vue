@@ -1,6 +1,7 @@
 <script setup>
 import {
   computed,
+  useId,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -34,6 +35,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const { t } = useI18n();
 const dialog = ref(null);
+const meetingLinkId = useId();
+const meetingLinkInput = ref(null);
 const meeting = ref(null);
 const calendar = ref(null);
 const mode = ref('loading');
@@ -210,22 +213,16 @@ async function saveTranscript() {
 async function cancelMeeting() {
   await run(async () => accept((await window.axios.delete(detailsUrl())).data));
 }
-function invitation() {
-  const m = meeting.value;
-  return t('MEETINGS.CONFIRM', {
-    title: m.title,
-    when: when.value,
-    zone: zone.value,
-    duration: m.duration,
-    url: m.meetUrl,
-  });
-}
-async function copyInvite() {
+async function copyMeetingLink() {
+  error.value = '';
+  notice.value = '';
   try {
-    await copyTextToClipboard(invitation());
-    notice.value = t('MEETINGS.COPIED');
+    await copyTextToClipboard(meeting.value.meetUrl);
+    notice.value = t('MEETINGS.LINK_COPIED');
   } catch {
-    error.value = t('MEETINGS.ERROR');
+    meetingLinkInput.value?.focus();
+    meetingLinkInput.value?.select();
+    error.value = t('MEETINGS.COPY_LINK_HELP');
   }
 }
 function scheduleRefresh() {
@@ -429,21 +426,43 @@ watch(meeting, scheduleRefresh);
               {{ meeting.description }}
             </p>
           </div>
-          <div
-            v-if="meeting.status !== 'cancelled'"
-            class="mt-3 flex flex-wrap items-center gap-2"
-          >
+          <div v-if="meeting.status !== 'cancelled'" class="mt-4">
             <template v-if="safeMeet(meeting.meetUrl)">
+              <label
+                :for="meetingLinkId"
+                class="mb-1 block text-sm font-medium text-n-slate-12"
+              >
+                {{ t('MEETINGS.MEETING_LINK') }}
+              </label>
+              <div
+                class="mb-3 flex items-center gap-1 rounded-lg border border-n-weak bg-n-alpha-1 p-1 focus-within:border-n-brand"
+              >
+                <input
+                  :id="meetingLinkId"
+                  ref="meetingLinkInput"
+                  type="text"
+                  dir="ltr"
+                  readonly
+                  :value="meeting.meetUrl"
+                  class="!m-0 !h-8 min-w-0 flex-1 !border-0 !bg-transparent !px-2 !py-0 text-sm !shadow-none"
+                  @focus="$event.target.select()"
+                />
+                <Button
+                  type="button"
+                  sm
+                  slate
+                  faded
+                  class="shrink-0"
+                  :icon="
+                    notice === t('MEETINGS.LINK_COPIED')
+                      ? 'i-lucide-check'
+                      : 'i-lucide-copy'
+                  "
+                  :label="t('MEETINGS.COPY_LINK')"
+                  @click="copyMeetingLink"
+                />
+              </div>
               <MeetingJoinLink :href="meeting.meetUrl" />
-              <Button
-                sm
-                ghost
-                slate
-                icon="i-lucide-copy"
-                :title="t('MEETINGS.COPY')"
-                :aria-label="t('MEETINGS.COPY')"
-                @click="copyInvite"
-              />
             </template>
             <span v-else class="text-sm text-n-slate-11">{{
               t('MEETINGS.ABSENT_LINK')
