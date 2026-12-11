@@ -52,7 +52,7 @@ class CloudVoice::Webhook
       case event[:event]
       when 'call_recording_available'
         archive(inbox_id, event, 'audio', event.dig(:call_recording, :audio))
-      when 'call_transcription_available'
+      when 'call_transcript_available', 'call_transcription_available'
         archive(inbox_id, event, 'transcript', event.dig(:call_transcript, :document))
       when 'connect', 'terminate'
         contact = Array(value[:contacts]).find { |item| item[:wa_id].present? && item[:wa_id] == event[:from] }

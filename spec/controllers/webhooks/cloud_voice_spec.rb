@@ -34,6 +34,21 @@ RSpec.describe 'Cloud Voice webhook routing', type: :request do
     end
   end
 
+  %w[call_transcript_available call_transcription_available].each do |event_name|
+    context "when Meta delivers #{event_name}" do
+      let(:event) { { id: 'wacid.1', event: event_name, call_transcript: { document: { id: '123', sha256: 'ab' * 32 } } } }
+
+      it 'queues the private transcript download' do
+        allow(CloudVoice::ArchiveJob).to receive(:perform_later)
+        with_modified_env CLOUD_VOICE_INBOX_IDS: channel.inbox.id.to_s do
+          post path, params: body, headers: { 'CONTENT_TYPE' => 'application/json', 'X-Hub-Signature-256' => signature }
+        end
+        expect(response).to have_http_status(:ok)
+        expect(CloudVoice::ArchiveJob).to have_received(:perform_later).with(channel.inbox.id, 'wacid.1', 'transcript', '123', 'ab' * 32).once
+      end
+    end
+  end
+
   it 'rejects a forged signature without enqueuing either job' do
     with_modified_env CLOUD_VOICE_INBOX_IDS: channel.inbox.id.to_s do
       post path, params: body, headers: { 'CONTENT_TYPE' => 'application/json', 'X-Hub-Signature-256' => 'sha256=bad' }

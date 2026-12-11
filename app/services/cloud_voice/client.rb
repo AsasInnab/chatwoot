@@ -52,7 +52,7 @@ class CloudVoice::Client
       file.write(chunk)
       digest.update(chunk)
     end
-    raise CloudVoice::ProviderError unless response.success? && file.size.positive? && digest.base64digest == checksum
+    raise CloudVoice::ProviderError unless response.success? && file.size.positive? && valid_checksum?(digest, checksum)
 
     file.rewind
     yield file
@@ -61,6 +61,14 @@ class CloudVoice::Client
   end
 
   private
+
+  # Live calls can include a hexadecimal SHA-256 instead of the documented Base64.
+  def valid_checksum?(digest, checksum)
+    return false unless checksum.is_a?(String)
+    return digest.hexdigest == checksum.downcase if checksum.match?(/\A[0-9a-f]{64}\z/i)
+
+    digest.base64digest == checksum
+  end
 
   def recipient(address)
     address.match?(RegexHelper::WHATSAPP_BSUID_REGEX) ? { recipient: address } : { to: address }
