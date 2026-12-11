@@ -7,6 +7,8 @@ class MessageFinder
   end
 
   def perform
+    return chronological_page if WhatsappSyncBatch.inbox_ids.include?(@conversation.inbox_id)
+
     current_messages
   end
 
@@ -20,6 +22,34 @@ class MessageFinder
     return conversation_messages if @params[:filter_internal_messages].blank?
 
     conversation_messages.where.not('private = ? OR message_type = ?', true, 2)
+  end
+
+  # Historical messages have newer database IDs than recent live traffic.
+  # Keep the public message-ID cursor, but compare the full chronological key.
+  def chronological_page
+    scope = messages
+    before = @params[:before].presence
+    after = @params[:after].presence
+    return scope.none if oversized_message_id?(after)
+
+    scope = scope.where(cursor_condition(before, :lt)) if before && !oversized_message_id?(before)
+    if after
+      scope = scope.where(cursor_condition(after, before ? :gteq : :gt))
+      return scope.reorder(created_at: :asc, id: :asc).limit(before ? 1000 : 100)
+    end
+
+    scope.reorder(created_at: :desc, id: :desc).limit(20).reverse
+  end
+
+  def cursor_condition(value, operator)
+    id = normalized_message_id(value)
+    time = @conversation.messages.reorder(nil).where(id: id).pick(:created_at)
+    table = Message.arel_table
+    comparison = table[:id].public_send(operator, id)
+    return comparison unless time
+
+    direction = operator == :lt ? :lt : :gt
+    table[:created_at].public_send(direction, time).or(table[:created_at].eq(time).and(comparison))
   end
 
   def current_messages

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_11_171853) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_11_174045) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1890,6 +1890,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_171853) do
     t.index ["inbox_id"], name: "index_working_hours_on_inbox_id"
   end
 
+  create_table "whatsapp_sync_batches", force: :cascade do |t|
+    t.bigint "inbox_id", null: false
+    t.string "fingerprint", null: false
+    t.string "field", null: false
+    t.jsonb "payload"
+    t.jsonb "result", default: {}, null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["inbox_id", "fingerprint"], name: "index_whatsapp_sync_batches_on_inbox_id_and_fingerprint", unique: true
+    t.index ["inbox_id"], name: "index_whatsapp_sync_batches_on_inbox_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "campaign_recipients", "accounts", on_delete: :cascade
@@ -1910,6 +1923,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_171853) do
   add_foreign_key "inboxes", "portals"
   add_foreign_key "shopify_custom_apps", "accounts"
   add_foreign_key "user_sessions", "users"
+  add_foreign_key "whatsapp_sync_batches", "inboxes", on_delete: :cascade
   create_trigger("accounts_after_insert_row_tr", :generated => true, :compatibility => 1).
       on("accounts").
       after(:insert).

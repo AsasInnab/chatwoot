@@ -86,6 +86,7 @@ class Whatsapp::WebhookSetupService
   def subscribed_fields
     fields = %w[messages smb_message_echoes]
     fields << 'calls' if calls_enabled_on_waba?
+    fields.concat(WhatsappSyncBatch::FIELDS) if WhatsappSyncBatch.enabled_on_waba?(@waba_id)
     fields
   end
 

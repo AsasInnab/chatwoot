@@ -13,11 +13,12 @@ class Webhooks::WhatsappController < ActionController::API
 
     return head :ok if tracking_events_only?
 
+    return process_sync_events if sync_events?
+
     if cloud_voice_events?
       payload = request.request_parameters.with_indifferent_access
       jobs = CloudVoice::Webhook.new.dispatch(payload) do |channel|
-        secrets = channel_meta_app_secrets(channel).presence || [GlobalConfigService.load('WHATSAPP_APP_SECRET', nil)]
-        return head :unauthorized unless valid_meta_signature?(secrets)
+        return head :unauthorized unless signed_for_channel?(channel)
       end
       jobs.each { |item| Webhooks::WhatsappEventsJob.perform_later(item.except(:webhook_token).merge(phone_number: params[:phone_number])) }
     else
@@ -29,6 +30,32 @@ class Webhooks::WhatsappController < ActionController::API
   end
 
   private
+
+  def signed_for_channel?(channel)
+    secrets = channel_meta_app_secrets(channel).presence || [GlobalConfigService.load('WHATSAPP_APP_SECRET', nil)]
+    valid_meta_signature?(secrets)
+  end
+
+  def sync_events?
+    params[:object] == 'whatsapp_business_account' && Array(params[:entry]).any? do |entry|
+      Array(entry[:changes]).any? { |change| WhatsappSyncBatch::FIELDS.include?(change[:field]) }
+    end
+  end
+
+  def process_sync_events
+    payload = request.request_parameters.with_indifferent_access
+    remaining = WhatsappSyncBatch.capture(payload) do |channel|
+      return head :unauthorized unless signed_for_channel?(channel)
+    end
+
+    remaining.each do |item|
+      jobs = CloudVoice::Webhook.new.dispatch(item) do |channel|
+        return head :unauthorized unless signed_for_channel?(channel)
+      end
+      jobs.each { |job| Webhooks::WhatsappEventsJob.perform_later(job.except(:webhook_token).merge(phone_number: params[:phone_number])) }
+    end
+    head :ok
+  end
 
   def cloud_voice_events?
     return false unless params[:object] == 'whatsapp_business_account'
