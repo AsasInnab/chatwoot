@@ -1,6 +1,7 @@
 <script>
 import { defineAsyncComponent, ref, computed } from 'vue';
 
+import CallPanel from 'dashboard/components-next/cloudVoice/CallPanel.vue';
 import NextSidebar from 'next/sidebar/Sidebar.vue';
 import WootKeyShortcutModal from 'dashboard/components/widgets/modal/WootKeyShortcutModal.vue';
 import AddAccountModal from 'dashboard/components/app/AddAccountModal.vue';
@@ -28,6 +29,7 @@ import { useCallsStore } from 'dashboard/stores/calls';
 
 export default {
   components: {
+    CallPanel,
     NextSidebar,
     CommandBar,
     WootKeyShortcutModal,
@@ -131,6 +133,7 @@ export default {
 
 <template>
   <div class="flex flex-grow overflow-hidden text-n-slate-12">
+    <CallPanel :account="accountId" />
     <NextSidebar
       :is-mobile-sidebar-open="isMobileSidebarOpen"
       @toggle-account-modal="toggleAccountModal"

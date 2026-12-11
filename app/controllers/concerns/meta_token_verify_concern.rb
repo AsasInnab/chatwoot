@@ -25,11 +25,11 @@ module MetaTokenVerifyConcern
     head :unauthorized
   end
 
-  def valid_meta_signature?
+  def valid_meta_signature?(secrets = meta_app_secrets)
     signature = request.headers[META_SIGNATURE_HEADER]
     return false unless signature&.start_with?(META_SIGNATURE_PREFIX)
 
-    meta_app_secrets.any? do |secret|
+    secrets.any? do |secret|
       next false if secret.blank?
 
       expected_signature = "#{META_SIGNATURE_PREFIX}#{OpenSSL::HMAC.hexdigest('SHA256', secret, meta_request_body)}"

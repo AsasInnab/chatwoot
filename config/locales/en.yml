@@ -30,6 +30,23 @@
 # available at https://guides.rubyonrails.org/i18n.html.
 
 en:
+  cloud_voice:
+    ringing: Incoming WhatsApp call
+    dialing: Outgoing WhatsApp call
+    connecting: Connecting WhatsApp call
+    live: WhatsApp call in progress
+    archiving: Recording and transcription requested
+    missed: Missed WhatsApp call
+    declined: WhatsApp call declined
+    ended: WhatsApp call ended
+    unanswered: Outgoing WhatsApp call not answered
+    request: May we call you on WhatsApp to discuss this conversation?
+    approved: WhatsApp calling permission granted.
+    denied: WhatsApp calling permission declined.
+    audio: "WhatsApp call recording #%{id}"
+    transcript: "WhatsApp call transcript #%{id}"
+    audio_failed: WhatsApp recording download failed. Check the worker logs and retry the download.
+    transcript_failed: WhatsApp transcript download failed. Check the worker logs and retry the download.
   hello: 'Hello world'
   inbox:
     reauthorization:

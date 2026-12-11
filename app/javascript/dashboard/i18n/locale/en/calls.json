@@ -1,4 +1,36 @@
 {
+  "CLOUD_VOICE": {
+    "CALL": "WhatsApp call",
+    "CODE": "Meta error {code}",
+    "DIAL": "Call",
+    "CLOSE": "Close",
+    "ASK": "Ask permission",
+    "ANSWER": "Answer",
+    "DECLINE": "Decline",
+    "END": "End call",
+    "MUTE": "Mute",
+    "UNMUTE": "Unmute",
+    "PLAY": "Enable sound",
+    "RECORD": "Record and transcribe",
+    "NOTICE": "Confirm consent first.",
+    "CAPTURE": "Recording and transcription requested",
+    "WINDOW": "Check for an earlier request. Outside the messaging window, use an approved calling permission template.",
+    "STATES": {
+      "checking": "Checking call permission…",
+      "ready": "Ready to call on WhatsApp",
+      "permission": "Permission required",
+      "requested": "Request sent. Try again after approval.",
+      "ringing": "Incoming WhatsApp call",
+      "dialing": "Calling on WhatsApp…",
+      "connecting": "Connecting…",
+      "live": "WhatsApp call",
+      "ending": "Ending call…",
+      "retry": "Could not end the call. Try again.",
+      "error": "WhatsApp call failed. Check your connection and calling settings.",
+      "microphone": "Allow access to a working microphone and try again.",
+      "changed": "The call or permission has changed."
+    }
+  },
   "CALLS_PAGE": {
     "HEADER": "Calls",
     "ALL_CALLS": "All Calls",

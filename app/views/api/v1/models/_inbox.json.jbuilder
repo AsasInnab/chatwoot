@@ -132,6 +132,7 @@ json.bot_name resource.channel.try(:bot_name) if resource.telegram?
 
 ### WhatsApp Channel
 if resource.whatsapp?
+  json.cloud_voice CloudVoice.enabled?(resource)
   json.message_templates resource.channel.try(:message_templates)
   json.provider_config resource.channel.try(:provider_config) if Current.account_user&.administrator?
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth

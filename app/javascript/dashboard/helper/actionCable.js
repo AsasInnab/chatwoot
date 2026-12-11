@@ -1,3 +1,4 @@
+import { refresh as refreshCloudVoice } from 'dashboard/components-next/cloudVoice/session';
 import AuthAPI from '../api/auth';
 import BaseActionCableConnector from '../../shared/helpers/BaseActionCableConnector';
 import DashboardAudioNotificationHelper from './AudioAlerts/DashboardAudioNotificationHelper';
@@ -60,6 +61,12 @@ class ActionCableConnector extends BaseActionCableConnector {
       'account.cache_invalidated': this.onCacheInvalidate,
       'account.enrichment_completed': this.onEnrichmentCompleted,
       'copilot.message.created': this.onCopilotMessageCreated,
+      'cloud_voice.changed': data =>
+        refreshCloudVoice(
+          data.account_id,
+          data.id,
+          this.app.$store.getters.getCurrentUserAvailability === 'online'
+        ),
       'voice_call.incoming': this.onVoiceCallIncoming,
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,

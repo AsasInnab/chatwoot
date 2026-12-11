@@ -10,11 +10,31 @@ class Webhooks::WhatsappController < ActionController::API
       return
     end
 
-    Webhooks::WhatsappEventsJob.perform_later(params.to_unsafe_hash)
+    if cloud_voice_events?
+      payload = request.request_parameters.with_indifferent_access
+      jobs = CloudVoice::Webhook.new.dispatch(payload) do |channel|
+        secrets = channel_meta_app_secrets(channel).presence || [GlobalConfigService.load('WHATSAPP_APP_SECRET', nil)]
+        return head :unauthorized unless valid_meta_signature?(secrets)
+      end
+      jobs.each { |item| Webhooks::WhatsappEventsJob.perform_later(item.merge(phone_number: params[:phone_number])) }
+    else
+      Webhooks::WhatsappEventsJob.perform_later(params.to_unsafe_hash)
+    end
     head :ok
+  rescue CloudVoice::Invalid
+    head :unprocessable_entity
   end
 
   private
+
+  def cloud_voice_events?
+    return false if CloudVoice.inbox_ids.empty? || params[:object] != 'whatsapp_business_account'
+    Array(params[:entry]).any? do |entry|
+      Array(entry[:changes]).any? do |change|
+        change[:field] == 'calls' || change.dig(:value, :messages, 0, :interactive, :type) == 'call_permission_reply'
+      end
+    end
+  end
 
   def valid_token?(token)
     channel = Channel::Whatsapp.find_by(phone_number: params[:phone_number])

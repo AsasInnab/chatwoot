@@ -255,6 +255,19 @@ Rails.application.routes.draw do
               get :download
             end
           end
+          resources :cloud_voice, only: [:show, :create], controller: 'cloud_voice' do
+            collection do
+              post :permission
+              post :request_permission
+            end
+            member do
+              post :prepare
+              post :accept
+              post :reject
+              post :terminate
+            end
+          end
+
           resources :reporting_events, only: [:index] if ChatwootApp.enterprise?
 
           if ChatwootApp.enterprise?

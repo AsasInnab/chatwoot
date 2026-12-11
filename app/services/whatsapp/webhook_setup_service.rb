@@ -79,6 +79,9 @@ class Whatsapp::WebhookSetupService
   # rewrite the shared subscription and drop calls for a calling-enabled sibling.
   def calls_enabled_on_waba?
     return true if @channel.provider_config['calling_enabled']
+    return true if Inbox.where(id: CloudVoice.inbox_ids, channel_type: 'Channel::Whatsapp').includes(:channel).any? do |inbox|
+      CloudVoice.enabled?(inbox) && inbox.channel.provider_config['business_account_id'] == @waba_id
+    end
 
     Channel::Whatsapp
       .where(provider: 'whatsapp_cloud')
