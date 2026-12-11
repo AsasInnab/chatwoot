@@ -11,6 +11,30 @@ class CloudVoice::Client
     post('settings', calling: { status: 'ENABLED' })
   end
 
+  def phone
+    fields = %w[id status platform_type is_on_biz_app display_phone_number whatsapp_business_manager_messaging_limit webhook_configuration]
+    request(:get, @number, query: { fields: fields.join(',') })
+  end
+
+  def calling_settings
+    request(:get, "#{@number}/settings").fetch('calling', {})
+  end
+
+  def subscribed?(app_id, secret)
+    waba = @channel.provider_config['business_account_id'].to_s
+    raise CloudVoice::Invalid unless [app_id, waba].all? { |id| id.match?(/\A\d+\z/) } && secret.present?
+
+    apps = request(:get, "#{waba}/subscribed_apps").fetch('data', [])
+    return false unless apps.any? { |app| app.dig('whatsapp_business_api_data', 'id') == app_id }
+
+    headers = { 'Authorization' => "Bearer #{app_id}|#{secret}" }
+    subscriptions = request(:get, "#{app_id}/subscriptions", headers: headers).fetch('data', [])
+    subscriptions.any? do |entry|
+      entry['active'] && entry['object'] == 'whatsapp_business_account' &&
+        entry.fetch('fields', []).any? { |field| field['name'] == 'calls' }
+    end
+  end
+
   def permissions(address)
     query = address.match?(RegexHelper::WHATSAPP_BSUID_REGEX) ? { recipient: address } : { user_wa_id: address }
     data = request(:get, "#{@number}/call_permissions", query: query)
@@ -87,8 +111,8 @@ class CloudVoice::Client
     request(:post, "#{@number}/#{path}", body: body.to_json)
   end
 
-  def request(method, path, **options)
-    response = HTTParty.public_send(method, "#{@base}/#{path}", headers: @channel.api_headers, timeout: 8, follow_redirects: false, **options)
+  def request(method, path, headers: @channel.api_headers, **options)
+    response = HTTParty.public_send(method, "#{@base}/#{path}", headers: headers, timeout: 8, follow_redirects: false, **options)
     data = response.parsed_response
     return data if response.success? && data.is_a?(Hash) && !data['error'] && data['success'] != false
 

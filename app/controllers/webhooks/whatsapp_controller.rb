@@ -31,7 +31,8 @@ class Webhooks::WhatsappController < ActionController::API
   private
 
   def cloud_voice_events?
-    return false if CloudVoice.inbox_ids.empty? || params[:object] != 'whatsapp_business_account'
+    return false unless params[:object] == 'whatsapp_business_account'
+    return false unless CloudVoice.auto_enable? || CloudVoice.inbox_ids.any?
 
     Array(params[:entry]).any? do |entry|
       Array(entry[:changes]).any? do |change|

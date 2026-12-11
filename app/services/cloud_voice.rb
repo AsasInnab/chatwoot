@@ -7,8 +7,20 @@ module CloudVoice
     ENV.fetch('CLOUD_VOICE_INBOX_IDS', '').split(',').map { |id| Integer(id.strip, 10) }
   end
 
+  def self.auto_enable?
+    ENV['CLOUD_VOICE_AUTO_ENABLE'] == 'true'
+  end
+
+  def self.supported?(inbox)
+    inbox&.whatsapp? && inbox.channel&.voice_calling_supported? && !inbox.channel.voice_enabled?
+  end
+
   def self.enabled?(inbox)
-    inbox_ids.include?(inbox.id) && inbox.whatsapp? && inbox.channel.voice_calling_supported? && !inbox.channel.voice_enabled?
+    return false unless inbox
+    return supported?(inbox) if inbox_ids.include?(inbox.id)
+    return false unless auto_enable? && inbox.cloud_voice_phone_id.present? && supported?(inbox)
+
+    inbox.cloud_voice_phone_id == inbox.channel.provider_config['phone_number_id'].to_s
   end
 
   def self.default_purpose

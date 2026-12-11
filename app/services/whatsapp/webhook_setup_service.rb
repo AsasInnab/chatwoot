@@ -81,7 +81,8 @@ class Whatsapp::WebhookSetupService
     raise "Webhook setup failed: #{e.message}"
   end
 
-  # Subscribe to `calls` only when voice calling is enabled on the inbox
+  # Include call events at registration, before the first eligibility check.
+  # Subscribing the app does not enable calling on any number.
   def subscribed_fields
     fields = %w[messages smb_message_echoes]
     fields << 'calls' if calls_enabled_on_waba?
@@ -92,6 +93,7 @@ class Whatsapp::WebhookSetupService
   # any sibling on the same WABA has voice on — otherwise a non-calling sibling's setup would
   # rewrite the shared subscription and drop calls for a calling-enabled sibling.
   def calls_enabled_on_waba?
+    return true if CloudVoice.auto_enable? && @channel.voice_calling_supported?
     return true if @channel.provider_config['calling_enabled']
     return true if Inbox.where(id: CloudVoice.inbox_ids, channel_type: 'Channel::Whatsapp').includes(:channel).any? do |inbox|
       CloudVoice.enabled?(inbox) && inbox.channel.provider_config['business_account_id'] == @waba_id

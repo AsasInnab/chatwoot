@@ -10,6 +10,7 @@
 #  business_name                 :string
 #  channel_type                  :string
 #  cloud_voice_permission_message :text
+#  cloud_voice_phone_id          :string
 #  cloud_voice_purpose           :string
 #  csat_config                   :jsonb            not null
 #  csat_survey_enabled           :boolean          default(FALSE)
@@ -93,6 +94,7 @@ class Inbox < ApplicationRecord
   after_destroy :delete_round_robin_agents
 
   after_create_commit :dispatch_create_event
+  after_create_commit :schedule_cloud_voice_setup, if: :whatsapp?
   after_update_commit :dispatch_update_event
   after_destroy_commit :invalidate_filtered_unread_counts_after_destroy
 
@@ -248,6 +250,11 @@ class Inbox < ApplicationRecord
 
   def display_name_from_email
     channel.email.split('@').first.parameterize.titleize
+  end
+
+  def schedule_cloud_voice_setup
+    # Allow embedded signup to finish registering the phone webhook.
+    CloudVoice::ProvisionJob.set(wait: 1.minute).perform_later(id) if CloudVoice.auto_enable?
   end
 
   def dispatch_create_event
