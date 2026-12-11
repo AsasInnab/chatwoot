@@ -22,7 +22,7 @@
     "BACK": "Back",
     "JOIN": "Join meeting",
     "MANAGE": "View meeting",
-    "PRIVATE": "Team only",
+    "PRIVATE": "Only your team can see this transcript",
     "PREPARING": "Preparing Meet link",
     "SCHEDULED": "Scheduled",
     "PAST": "Past meeting",
@@ -99,6 +99,8 @@
     "COPY_TRANSCRIPT": "Copy text",
     "EXPORT_TRANSCRIPT": "Download .txt",
     "TRANSCRIPT_COPIED": "Transcript copied",
-    "TRANSCRIPT_COPY_FAILED": "Clipboard access is unavailable. Use Download .txt to save the full transcript."
+    "TRANSCRIPT_COPY_FAILED": "Clipboard access is unavailable. Use Download .txt to save the full transcript.",
+    "CARD_VISIBILITY": "Only your team can see this card",
+    "EDIT_ACTION": "Edit"
   }
 }

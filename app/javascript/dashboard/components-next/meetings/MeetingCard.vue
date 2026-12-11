@@ -22,22 +22,39 @@ const month = computed(() =>
 <template>
   <li class="flex justify-end px-1 py-2" data-clarity-mask="True">
     <article
-      :class="cancelled ? 'max-w-sm' : 'max-w-md'"
-      class="w-full rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
+      class="w-full max-w-sm rounded-2xl border border-n-weak bg-n-solid-1 shadow-sm overflow-hidden"
     >
-      <header
-        class="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-n-slate-11"
-      >
-        <span class="flex items-center gap-1.5"
-          ><span
-            :class="cancelled ? 'text-n-slate-11' : 'text-n-teal-11'"
-            class="i-lucide-video size-4"
-          />{{ t('MEETINGS.SERVICE') }}</span
-        ><span class="flex items-center gap-1"
-          ><span class="i-lucide-lock-keyhole size-3" />{{
-            t('MEETINGS.PRIVATE')
-          }}</span
-        >
+      <header class="flex items-start justify-between gap-3 px-4 pt-3">
+        <div class="min-w-0">
+          <p
+            class="m-0 flex items-center gap-1.5 text-sm font-medium text-n-slate-12"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-video size-4 text-n-teal-11"
+            />
+            {{ t('MEETINGS.SERVICE') }}
+          </p>
+          <p class="mt-1 mb-0 flex items-center gap-1 text-xs text-n-slate-11">
+            <span
+              aria-hidden="true"
+              class="i-lucide-lock-keyhole size-3 shrink-0"
+            />
+            {{ t('MEETINGS.CARD_VISIBILITY') }}
+          </p>
+        </div>
+        <Button
+          v-if="!cancelled"
+          sm
+          faded
+          slate
+          class="shrink-0"
+          icon="i-lucide-pencil"
+          :label="t('MEETINGS.EDIT_ACTION')"
+          :aria-label="t('MEETINGS.RESCHEDULE')"
+          :title="t('MEETINGS.RESCHEDULE')"
+          @click="activeView = 'reschedule'"
+        />
       </header>
       <div class="flex items-center gap-3 px-4 py-4">
         <div
@@ -77,7 +94,7 @@ const month = computed(() =>
         </div>
       </div>
       <footer
-        class="flex flex-wrap items-center gap-2 border-t border-n-weak px-3 py-2"
+        class="flex flex-wrap items-center gap-2 border-t border-n-weak px-4 py-2.5"
       >
         <MeetingJoinLink
           v-if="safeMeet(meeting.meetUrl) && statusKey(meeting) === 'SCHEDULED'"
@@ -85,7 +102,7 @@ const month = computed(() =>
         />
         <Button
           sm
-          ghost
+          faded
           slate
           :icon="
             meeting.hasTranscript
@@ -96,15 +113,6 @@ const month = computed(() =>
             t(meeting.hasTranscript ? 'MEETINGS.TRANSCRIPT' : 'MEETINGS.MANAGE')
           "
           @click="activeView = meeting.hasTranscript ? 'reader' : 'details'"
-        />
-        <Button
-          v-if="!cancelled"
-          sm
-          ghost
-          slate
-          icon="i-lucide-pencil"
-          :label="t('MEETINGS.RESCHEDULE')"
-          @click="activeView = 'reschedule'"
         />
       </footer>
     </article>
