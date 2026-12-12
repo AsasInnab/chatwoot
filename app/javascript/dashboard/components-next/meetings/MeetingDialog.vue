@@ -96,7 +96,7 @@ const types = [
 watch(
   () => form.meetingType,
   value => {
-    const callText = t('MEETINGS.CALL_DESCRIPTION');
+    const { callText } = descriptionTemplate;
     if (value === 'whatsapp' && form.description === descriptionTemplate.text) {
       form.description = callText;
     } else if (value === 'google_meet' && form.description === callText) {

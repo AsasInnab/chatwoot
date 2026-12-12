@@ -87,6 +87,7 @@ export function meetingDescriptionTemplate(t) {
   const fallback = t('MEETINGS.TOPIC_FALLBACK');
   return {
     text: t('MEETINGS.DESCRIPTION_TEMPLATE', { topic, agenda, preparation }),
+    callText: t('MEETINGS.CALL_DESCRIPTION', { topic }),
     forInvitation(text) {
       const withTopic = text.replaceAll(topic, fallback);
       if (!withTopic.includes(agenda) && !withTopic.includes(preparation))

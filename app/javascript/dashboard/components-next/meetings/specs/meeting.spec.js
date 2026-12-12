@@ -38,7 +38,22 @@ describe('meeting invitation description', () => {
     locale: 'en',
     messages: { en: messages },
   }).global;
-  const { text, forInvitation } = meetingDescriptionTemplate(t);
+  const { text, callText, forInvitation } = meetingDescriptionTemplate(t);
+
+  it('personalizes WhatsApp calls and keeps unfilled topic prompts out of invitations', () => {
+    const closing =
+      'We’ll call you directly on WhatsApp at the scheduled time.';
+    expect(callText).toBe(
+      'We look forward to our conversation regarding [meeting topic].\n\n' +
+        closing
+    );
+    expect(forInvitation(callText)).toBe(
+      'We look forward to our conversation regarding your priorities.\n\n' +
+        closing
+    );
+    const edited = callText.replace('[meeting topic]', 'coffee samples');
+    expect(forInvitation(edited)).toBe(edited);
+  });
 
   it('produces a guest-ready invitation when all prompts are left as supplied', () => {
     expect(forInvitation(text)).toBe(

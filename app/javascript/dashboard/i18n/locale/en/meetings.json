@@ -6,7 +6,7 @@
     "TYPE": "Meeting type",
     "GOOGLE_CALENDAR": "Google Calendar",
     "WHATSAPP": "WhatsApp call",
-    "CALL_DESCRIPTION": "We’ll call you on WhatsApp at the scheduled time.",
+    "CALL_DESCRIPTION": "We look forward to our conversation regarding {topic}.\n\nWe’ll call you directly on WhatsApp at the scheduled time.",
     "CALL_HELP": "Booking reserves the time. Check call permission and dial manually.",
     "GUEST_CALENDAR": "Guest invitation",
     "COPY_CALENDAR": "Copy Google Calendar link",
