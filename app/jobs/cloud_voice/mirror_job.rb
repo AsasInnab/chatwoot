@@ -89,10 +89,16 @@ class CloudVoice::MirrorJob < ApplicationJob
                               account: @main.account, primary_actor: marker.conversation, secondary_actor: marker).perform
     end
 
+    return if redirect_paused?
+
     # Serialize across resolved/reopened conversations on the same calling number.
     @source.conversation.contact_inbox.with_lock do
       redirect unless recently_redirected?
     end
+  end
+
+  def redirect_paused?
+    ENV.fetch('CLOUD_VOICE_PAUSED_REDIRECT_INBOX_IDS', '').split(',').map(&:strip).include?(@source.inbox_id.to_s)
   end
 
   def recently_redirected?

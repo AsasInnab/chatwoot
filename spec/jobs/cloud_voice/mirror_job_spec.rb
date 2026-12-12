@@ -45,6 +45,26 @@ RSpec.describe CloudVoice::MirrorJob do
     expect(chat.reload.can_reply?).to be_falsey
   end
 
+  it 'keeps the main copy and notification while pausing redirects only on the selected calling line' do
+    agent = create(:user, account: account, role: :administrator)
+    main.update!(calling_notifier: agent)
+    message = incoming
+    with_modified_env CLOUD_VOICE_PAUSED_REDIRECT_INBOX_IDS: "#{main.id + line.id}, #{line.id}" do
+      described_class.perform_now(message.id, main.id)
+    end
+
+    marker = chat.messages.find_by!(source_id: "linked-voice/#{message.id}", private: true)
+    expect(agent.notifications.where(primary_actor: chat, secondary_actor: marker).count).to eq(1)
+    expect(calls.messages.outgoing).to be_empty
+
+    with_modified_env CLOUD_VOICE_PAUSED_REDIRECT_INBOX_IDS: main.id.to_s do
+      described_class.perform_now(message.id, main.id)
+      expect(calls.messages.outgoing).to be_empty
+      described_class.perform_now(incoming.id, main.id)
+      expect(calls.messages.outgoing.count).to eq(1)
+    end
+  end
+
   it 'shows a grant once without redirecting the customer or opening the main reply window' do
     grant = incoming(cloud_voice_permission: 'accept')
     2.times { described_class.perform_now(grant.id, main.id) }
