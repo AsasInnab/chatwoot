@@ -12,6 +12,7 @@ const props = defineProps({
 });
 const { t } = useI18n();
 const activeView = ref(null);
+const whatsapp = computed(() => props.meeting.meetingType === 'whatsapp');
 const cancelled = computed(() => props.meeting.status === 'cancelled');
 const canJoin = computed(
   () =>
@@ -36,9 +37,10 @@ const month = computed(() =>
         >
           <span
             aria-hidden="true"
-            class="i-lucide-video size-4 text-n-teal-11"
+            class="size-4 text-n-teal-11"
+            :class="whatsapp ? 'i-lucide-phone' : 'i-lucide-video'"
           />
-          {{ t('MEETINGS.SERVICE') }}
+          {{ t(whatsapp ? 'MEETINGS.WHATSAPP' : 'MEETINGS.SERVICE') }}
         </p>
         <p class="m-0 flex items-center gap-1 text-xs text-n-slate-11">
           <span

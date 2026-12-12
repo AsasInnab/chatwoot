@@ -1,5 +1,8 @@
 class ConversationMeeting < ApplicationRecord
+  REMINDER_MINUTES = 15
+
   belongs_to :conversation
+  validates :meeting_type, inclusion: { in: %w[google_meet whatsapp] }
   validates :description, length: { maximum: 4000 }
   validates :title, presence: true, length: { maximum: 160 }
   validates :request_key, format: { with: /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i }
@@ -9,12 +12,24 @@ class ConversationMeeting < ApplicationRecord
   validates :transcript, length: { maximum: 250_000 }, allow_nil: true
   validate :future_time, if: -> { new_record? || will_save_change_to_starts_at? }
 
+  def whatsapp?
+    meeting_type == 'whatsapp'
+  end
+
+  def ends_at
+    starts_at + duration.minutes
+  end
+
+  def shareable?
+    status == 'scheduled' && ends_at.future? && (whatsapp? || meet_url.present?)
+  end
+
   def event_id
     Digest::SHA256.hexdigest("cw-meet/#{conversation.account_id}/#{conversation_id}/#{request_key}")
   end
 
   def card
-    slice(:id, :title, :guest_email, :host_email, :starts_at, :duration, :description, :status, :meet_url)
+    slice(:id, :meeting_type, :title, :guest_email, :host_email, :starts_at, :duration, :description, :status, :meet_url)
       .merge(has_transcript: transcript.present?)
   end
 

@@ -2,7 +2,12 @@
 import { ref } from 'vue';
 import Button from 'next/button/Button.vue';
 import MeetingDialog from './MeetingDialog.vue';
-defineProps({ account: Number, conversation: Number, contact: Object });
+defineProps({
+  account: Number,
+  conversation: Number,
+  contact: Object,
+  canCall: Boolean,
+});
 const open = ref(false);
 </script>
 
@@ -21,6 +26,7 @@ const open = ref(false);
     :account="account"
     :conversation="conversation"
     :contact="contact"
+    :can-call="canCall"
     @close="open = false"
   />
 </template>

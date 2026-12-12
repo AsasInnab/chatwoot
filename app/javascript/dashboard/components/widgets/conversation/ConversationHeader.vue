@@ -204,6 +204,7 @@ const copyConversationId = async () => {
       <MeetingButton
         v-if="currentContact && !currentContact.blocked"
         :key="accountId + ':' + chat.id"
+        :can-call="Boolean(inbox?.cloud_voice || inbox?.calling_inbox_id)"
         :account="accountId"
         :conversation="chat.id"
         :contact="currentContact"

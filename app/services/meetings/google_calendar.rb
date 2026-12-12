@@ -33,8 +33,16 @@ class Meetings::GoogleCalendar
   end
 
   def create(meeting)
-    body = attributes(meeting).merge(id: meeting.event_id, extendedProperties: { private: { chatwootMeeting: meeting.event_id } },
-                                     conferenceData: { createRequest: { requestId: meeting.event_id, conferenceSolutionKey: { type: 'hangoutsMeet' } } })
+    body = attributes(meeting).merge(
+      id: meeting.event_id,
+      extendedProperties: { private: { chatwootMeeting: meeting.event_id } },
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: ConversationMeeting::REMINDER_MINUTES }] }
+    )
+    if meeting.whatsapp?
+      body[:location] = 'WhatsApp call'
+    else
+      body[:conferenceData] = { createRequest: { requestId: meeting.event_id, conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+    end
     call(:post, events_url(meeting), body)
   rescue Duplicate
     fetch(meeting)
@@ -64,7 +72,7 @@ class Meetings::GoogleCalendar
     {
       summary: meeting.title,
       start: { dateTime: meeting.starts_at.iso8601 },
-      end: { dateTime: (meeting.starts_at + meeting.duration.minutes).iso8601 },
+      end: { dateTime: meeting.ends_at.iso8601 },
       attendees: guests.map { |address| { email: address } },
       description: meeting.description
     }

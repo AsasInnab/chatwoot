@@ -23,6 +23,17 @@ RSpec.describe Meetings::GoogleCalendar do
     expect(stub).to have_been_requested.once
   end
 
+  it 'reserves WhatsApp calls on the calendar without requesting a conference or requiring email' do
+    meeting.assign_attributes(meeting_type: 'whatsapp', guest_email: nil)
+    expect(client).to receive(:call) do |method, endpoint, body|
+      expect([method, endpoint]).to eq([:post, url])
+      expect(body).to include(location: 'WhatsApp call', attendees: [])
+      expect(body).not_to have_key(:conferenceData)
+      expect(body.dig(:reminders, :overrides)).to eq([{ method: 'popup', minutes: 15 }])
+    end
+    client.create(meeting)
+  end
+
   it 'retrieves the matching event if Google already received the booking' do
     stub_request(:post, url).with(query: hash_including('sendUpdates' => 'all')).to_return(status: 409)
     stub_request(:get, "#{url}/#{meeting.event_id}")

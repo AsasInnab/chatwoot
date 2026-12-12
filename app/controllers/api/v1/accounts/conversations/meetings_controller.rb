@@ -70,7 +70,7 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   end
 
   def booking_params
-    params.permit(:title, :starts_at, :duration, :description, :guest_email).tap do |values|
+    params.permit(:meeting_type, :title, :starts_at, :duration, :description, :guest_email).tap do |values|
       values[:guest_email] = values[:guest_email].to_s.strip.presence if values.key?(:guest_email)
     end
   end
@@ -93,20 +93,32 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   def apply_event!(event)
     return mark_cancelled! if event['status'] == 'cancelled'
 
+    @meeting.description = event['description'].to_s if event.key?('description')
+    if @meeting.whatsapp?
+      @meeting.assign_attributes(status: 'scheduled', meet_url: nil)
+    else
+      apply_conference!(event)
+    end
+    sync_time(event)
+    @meeting.save!(validate: false)
+    @meeting.publish_card!
+  end
+
+  def apply_conference!(event)
     url = event['hangoutLink'].presence || Array(event.dig('conferenceData', 'entryPoints')).find { |point| point['entryPointType'] == 'video' }&.fetch('uri', nil)
     url = nil unless %r{\Ahttps://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}\z}.match?(url.to_s)
     conference = event.dig('conferenceData', 'createRequest', 'status', 'statusCode')
     status = url ? 'scheduled' : (conference == 'failure' ? 'link_failed' : 'preparing')
-    @meeting.description = event['description'].to_s if event.key?('description')
     @meeting.assign_attributes(status: status, meet_url: url)
+  end
+
+  def sync_time(event)
     # Google may have been edited directly on the organizer's calendar.
     if event.dig('start', 'dateTime') && event.dig('end', 'dateTime')
       start_time = Time.iso8601(event.dig('start', 'dateTime'))
       duration = ((Time.iso8601(event.dig('end', 'dateTime')) - start_time) / 60).round
       @meeting.assign_attributes(starts_at: start_time, duration: duration)
     end
-    @meeting.save!(validate: false)
-    @meeting.publish_card!
   end
 
   def mark_cancelled!
@@ -115,7 +127,11 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   end
 
   def present
-    render json: @meeting.card.merge(transcript: @meeting.transcript)
+    data = @meeting.card.merge(transcript: @meeting.transcript)
+    if @meeting.shareable?
+      data[:calendar_url] = ENV.fetch('FRONTEND_URL').delete_suffix('/') + guest_calendar_path(token: @meeting.invitation_token)
+    end
+    render json: data
   end
 
   def calendar_error

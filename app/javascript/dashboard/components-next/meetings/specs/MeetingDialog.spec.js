@@ -29,6 +29,46 @@ const calendar = {
 };
 
 describe('meeting dialog interactions', () => {
+  it('defaults to Meet, changes the call description, and preserves a custom agenda', async () => {
+    const dialog = openDialog(Promise.resolve(calendar), { canCall: true });
+    await flushPromises();
+    expect(dialog.get('[value="google_meet"]').element.checked).toBe(true);
+    await dialog.get('[value="whatsapp"]').setValue(true);
+    expect(dialog.get('textarea').element.value).toBe(
+      'MEETINGS.CALL_DESCRIPTION'
+    );
+    await dialog.get('textarea').setValue('Discuss samples');
+    await dialog.get('[value="google_meet"]').setValue(true);
+    expect(dialog.get('textarea').element.value).toBe('Discuss samples');
+  });
+
+  it('only offers WhatsApp when the conversation has calling', async () => {
+    const dialog = openDialog(Promise.resolve(calendar));
+    await flushPromises();
+    expect(dialog.find('[value="whatsapp"]').exists()).toBe(false);
+  });
+
+  it('shows the guest calendar button without a video link on scheduled calls', async () => {
+    const dialog = openDialog(
+      Promise.resolve({
+        data: {
+          id: 5,
+          title: 'Coffee order',
+          starts_at: '2030-01-01T12:00:00Z',
+          duration: 30,
+          status: 'scheduled',
+          meeting_type: 'whatsapp',
+          calendar_url: 'https://example.org/calendar/invite?token=demo',
+        },
+      }),
+      { meetingId: 5 }
+    );
+    await flushPromises();
+    expect(dialog.text()).toContain('MEETINGS.COPY_CALENDAR');
+    expect(dialog.text()).not.toContain('MEETINGS.ABSENT_LINK');
+    expect(dialog.find('a').exists()).toBe(false);
+  });
+
   it('uses the booking frame while loading and ignores a read that resolves after dismissal', async () => {
     let finish;
     const dialog = openDialog(

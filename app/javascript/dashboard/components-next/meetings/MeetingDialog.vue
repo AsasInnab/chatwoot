@@ -33,6 +33,7 @@ const props = defineProps({
   account: { type: Number, required: true },
   conversation: { type: Number, required: true },
   contact: { type: Object, default: () => ({}) },
+  canCall: Boolean,
   meetingId: { type: Number, default: null },
   initialView: {
     type: String,
@@ -51,6 +52,9 @@ const leaveTarget = ref('');
 let outsideStart = false;
 let originalValues = '';
 let lastControl = null;
+const calendarLinkInput = ref(null);
+const calendarCopied = ref(false);
+const showCalendarInput = ref(false);
 const meetingLinkId = useId();
 const editorFormId = useId();
 const meetingLinkInput = ref(null);
@@ -69,12 +73,37 @@ const defaults = new Date(
 );
 const descriptionTemplate = meetingDescriptionTemplate(t);
 const form = reactive({
+  meetingType: 'google_meet',
   title: '',
   ...localFields(defaults, zone.value),
   duration: 30,
   email: props.contact.email || '',
   description: descriptionTemplate.text,
 });
+const whatsapp = computed(
+  () => (meeting.value?.meetingType ?? form.meetingType) === 'whatsapp'
+);
+const service = computed(() =>
+  whatsapp.value ? 'MEETINGS.WHATSAPP' : 'MEETINGS.SERVICE'
+);
+const serviceIcon = computed(() =>
+  whatsapp.value ? 'i-lucide-phone' : 'i-lucide-video'
+);
+const types = [
+  { value: 'google_meet', label: 'MEETINGS.SERVICE', icon: 'i-lucide-video' },
+  { value: 'whatsapp', label: 'MEETINGS.WHATSAPP', icon: 'i-lucide-phone' },
+];
+watch(
+  () => form.meetingType,
+  value => {
+    const callText = t('MEETINGS.CALL_DESCRIPTION');
+    if (value === 'whatsapp' && form.description === descriptionTemplate.text) {
+      form.description = callText;
+    } else if (value === 'google_meet' && form.description === callText) {
+      form.description = descriptionTemplate.text;
+    }
+  }
+);
 const base = meetingsPath(props.account, props.conversation);
 const requestStorage = 'cw.meeting.' + props.account + '.' + props.conversation;
 let requestKey = crypto.randomUUID();
@@ -122,6 +151,8 @@ function enter(view) {
   if (mode.value !== view) focusHeading();
   mode.value = view;
   originalValues = editorValues(view);
+  showCalendarInput.value = false;
+  calendarCopied.value = false;
   linkCopied.value = false;
   error.value = '';
   notice.value = '';
@@ -275,9 +306,11 @@ async function saveTime() {
     };
     if (mode.value === 'reschedule') {
       accept((await window.axios.patch(detailsUrl(), params)).data);
+      if (!meeting.value.guestEmail) notice.value = t('MEETINGS.RESHARE');
       return;
     }
     Object.assign(params, {
+      meeting_type: form.meetingType,
       title: form.title.trim(),
       guest_email: form.email.trim(),
     });
@@ -286,7 +319,9 @@ async function saveTime() {
       const prior = JSON.parse(
         sessionStorage.getItem(requestStorage) || 'null'
       );
-      if (prior?.signature === signature) requestKey = prior.key;
+      if (prior)
+        requestKey =
+          prior.signature === signature ? prior.key : crypto.randomUUID();
       sessionStorage.setItem(
         requestStorage,
         JSON.stringify({ key: requestKey, signature })
@@ -334,7 +369,25 @@ async function cancelMeeting() {
     true
   );
 }
+async function copyCalendarLink() {
+  calendarCopied.value = false;
+  showCalendarInput.value = false;
+  linkCopied.value = false;
+  error.value = '';
+  try {
+    await copyTextToClipboard(meeting.value.calendarUrl);
+    calendarCopied.value = true;
+  } catch {
+    error.value = t('MEETINGS.COPY_LINK_HELP');
+    showCalendarInput.value = true;
+    await nextTick();
+    calendarLinkInput.value?.focus();
+    calendarLinkInput.value?.select();
+  }
+}
 async function copyMeetingLink() {
+  showCalendarInput.value = false;
+  calendarCopied.value = false;
   error.value = '';
   linkCopied.value = false;
   try {
@@ -382,14 +435,24 @@ watch(meeting, scheduleRefresh);
           class="flex size-10 items-center justify-center rounded-xl bg-n-teal-9/10 text-n-teal-11"
           ><span
             :class="
-              frame === 'reader' ? 'i-lucide-file-text' : 'i-lucide-video'
+              frame === 'reader'
+                ? 'i-lucide-file-text'
+                : frame === 'book'
+                  ? 'i-lucide-calendar-plus'
+                  : serviceIcon
             "
             class="size-5"
         /></span>
         <div class="flex-1">
           <p class="m-0 text-xs text-n-slate-11">
             {{
-              t(frame === 'reader' ? 'MEETINGS.PRIVATE' : 'MEETINGS.SERVICE')
+              t(
+                frame === 'reader'
+                  ? 'MEETINGS.PRIVATE'
+                  : frame === 'book'
+                    ? 'MEETINGS.GOOGLE_CALENDAR'
+                    : service
+              )
             }}
           </p>
           <h2
@@ -459,6 +522,39 @@ watch(meeting, scheduleRefresh);
           class="grid gap-3.5"
           @submit.prevent="saveTime"
         >
+          <fieldset
+            v-if="mode === 'book' && canCall"
+            class="grid grid-cols-2 gap-1 rounded-xl bg-n-alpha-2 p-1"
+          >
+            <legend class="sr-only">{{ t('MEETINGS.TYPE') }}</legend>
+            <label
+              v-for="type in types"
+              :key="type.value"
+              class="!m-0 flex cursor-pointer items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-n-brand"
+              :class="
+                form.meetingType === type.value
+                  ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                  : 'text-n-slate-11 hover:text-n-slate-12'
+              "
+            >
+              <input
+                v-model="form.meetingType"
+                type="radio"
+                name="meeting-type"
+                class="sr-only"
+                :value="type.value"
+              />
+              <span
+                class="size-4 shrink-0"
+                :class="[
+                  type.icon,
+                  { 'text-n-teal-11': form.meetingType === type.value },
+                ]"
+                aria-hidden="true"
+              />
+              {{ t(type.label) }}
+            </label>
+          </fieldset>
           <label v-if="mode === 'book'"
             >{{ t('MEETINGS.TITLE')
             }}<input
@@ -532,13 +628,13 @@ watch(meeting, scheduleRefresh);
             {{ t('MEETINGS.DESCRIPTION') }}
             <textarea
               v-model="form.description"
-              rows="8"
+              rows="7"
               maxlength="4000"
               class="meeting-description mt-1 w-full !mb-0"
               :placeholder="t('MEETINGS.AGENDA')"
             />
             <small class="block font-normal text-n-slate-11">{{
-              t('MEETINGS.DESCRIPTION_HELP')
+              t(whatsapp ? 'MEETINGS.CALL_HELP' : 'MEETINGS.DESCRIPTION_HELP')
             }}</small>
           </label>
         </form>
@@ -610,9 +706,50 @@ watch(meeting, scheduleRefresh);
                 />
               </div>
             </template>
-            <span v-else class="text-sm text-n-slate-11">{{
+            <span v-else-if="!whatsapp" class="text-sm text-n-slate-11">{{
               t('MEETINGS.ABSENT_LINK')
             }}</span>
+            <div
+              v-if="meeting.calendarUrl"
+              class="mt-3 rounded-xl border border-n-weak p-3"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-sm font-medium">
+                  <span class="i-lucide-calendar-plus size-4 text-n-teal-11" />
+                  {{ t('MEETINGS.GUEST_CALENDAR') }}
+                </span>
+                <Button
+                  type="button"
+                  sm
+                  slate
+                  faded
+                  :icon="calendarCopied ? 'i-lucide-check' : 'i-lucide-copy'"
+                  :label="t('MEETINGS.COPY_CALENDAR')"
+                  @click="copyCalendarLink"
+                />
+              </div>
+              <input
+                v-if="showCalendarInput"
+                ref="calendarLinkInput"
+                readonly
+                :value="meeting.calendarUrl"
+                class="mt-2 !mb-0 w-full"
+                :aria-label="t('MEETINGS.GUEST_CALENDAR')"
+              />
+              <p
+                role="status"
+                class="mb-0 mt-1.5 text-xs"
+                :class="calendarCopied ? 'text-n-teal-11' : 'text-n-slate-11'"
+              >
+                {{
+                  t(
+                    calendarCopied
+                      ? 'MEETINGS.CALENDAR_COPIED'
+                      : 'MEETINGS.CALENDAR_HELP'
+                  )
+                }}
+              </p>
+            </div>
           </div>
           <section
             v-if="meeting.status !== 'cancelled'"
@@ -670,7 +807,15 @@ watch(meeting, scheduleRefresh);
           </label>
         </form>
         <div v-else-if="mode === 'cancel'">
-          <p class="text-sm">{{ t('MEETINGS.CANCEL_WARNING') }}</p>
+          <p class="text-sm">
+            {{
+              t(
+                meeting.guestEmail
+                  ? 'MEETINGS.CANCEL_WARNING'
+                  : 'MEETINGS.CANCEL_NO_EMAIL'
+              )
+            }}
+          </p>
         </div>
       </div>
       <footer
@@ -832,7 +977,7 @@ watch(meeting, scheduleRefresh);
   flex-direction: column;
 }
 .meeting-dialog[data-frame='book'] {
-  height: min(48rem, var(--available));
+  height: min(50rem, var(--available));
 }
 .meeting-dialog[data-frame='reader'],
 .meeting-dialog[data-frame='transcript'] {
@@ -844,7 +989,7 @@ textarea.transcript-editor {
   line-height: 1.65;
 }
 .meeting-dialog[data-frame='details'] {
-  height: min(38rem, var(--available));
+  height: min(42rem, var(--available));
 }
 .meeting-dialog::backdrop {
   background: rgb(15 23 42 / 40%);
