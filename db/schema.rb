@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_11_184620) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_12_103000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1450,7 +1450,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_184620) do
     t.string "cloud_voice_purpose"
     t.text "cloud_voice_permission_message"
     t.string "cloud_voice_phone_id"
+    t.integer "calling_inbox_id"
+    t.integer "calling_notifier_id"
+    t.string "calling_template_id"
     t.index ["account_id"], name: "index_inboxes_on_account_id"
+    t.index ["calling_inbox_id"], name: "index_inboxes_on_calling_inbox_id", unique: true
     t.index ["channel_id", "channel_type"], name: "index_inboxes_on_channel_id_and_channel_type"
     t.index ["portal_id"], name: "index_inboxes_on_portal_id"
   end
@@ -1951,7 +1955,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_11_184620) do
   add_foreign_key "conversation_monitors", "users", on_delete: :nullify
   add_foreign_key "data_exports", "accounts"
   add_foreign_key "data_exports", "users", column: "initiated_by_id", on_delete: :nullify
+  add_foreign_key "inboxes", "inboxes", column: "calling_inbox_id", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "inboxes", "users", column: "calling_notifier_id", on_delete: :nullify
   add_foreign_key "meeting_calendars", "accounts", on_delete: :cascade
   add_foreign_key "shopify_custom_apps", "accounts"
   add_foreign_key "user_sessions", "users"

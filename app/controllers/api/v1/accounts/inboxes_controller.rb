@@ -60,6 +60,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       inbox_params = permitted_params.except(:channel, :csat_config)
       inbox_params.merge!(cloud_voice_params)
       inbox_params[:csat_config] = format_csat_config(permitted_params[:csat_config]) if permitted_params[:csat_config].present?
+      CloudVoice::InboxLink.configure(@inbox, params.require(:calling_link)) if params.key?(:calling_link)
       @inbox.update!(inbox_params)
       update_channel if channel_update_required?
       update_inbox_working_hours

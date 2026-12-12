@@ -6,6 +6,7 @@ defineProps({
   account: { type: Number, required: true },
   conversation: { type: Number, required: true },
   name: { type: String, required: true },
+  callingInboxId: { type: Number, default: undefined },
 });
 </script>
 
@@ -17,6 +18,6 @@ defineProps({
     icon="i-lucide-phone"
     :label="$t('CLOUD_VOICE.CALL')"
     :disabled="!!call"
-    @click="checkPermission(account, conversation, name)"
+    @click="checkPermission(account, conversation, name, callingInboxId)"
   />
 </template>

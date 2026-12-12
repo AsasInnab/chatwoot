@@ -45,6 +45,9 @@ class Whatsapp::IncomingMessageBaseService
     ActiveRecord::Base.transaction do
       set_conversation
       create_messages
+      if !outgoing_echo && @message&.persisted? && @inbox.messaging_inbox
+        CloudVoice::MirrorJob.perform_later(@message.id, @inbox.messaging_inbox.id)
+      end
     end
   end
 
@@ -177,6 +180,7 @@ class Whatsapp::IncomingMessageBaseService
 
   def message_content_attributes(message)
     content_attrs = outgoing_echo ? { external_echo: true } : {}
+    content_attrs[:cloud_voice_permission] = message[:cloud_voice_permission] if message[:cloud_voice_permission].present?
     content_attrs[:in_reply_to] = @in_reply_to_message_id if @in_reply_to_message_id.present?
     content_attrs[:in_reply_to_external_id] = @in_reply_to_external_id if @in_reply_to_external_id.present?
     referral_content_attrs = referral_attributes(message)

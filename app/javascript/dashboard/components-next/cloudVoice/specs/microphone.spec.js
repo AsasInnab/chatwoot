@@ -5,6 +5,7 @@ import {
   dismiss,
   hangup,
   refresh,
+  requestPermission,
   start,
 } from '../session';
 
@@ -73,6 +74,22 @@ describe('Microphone access during WhatsApp call setup', () => {
     else await checkPermission(1, 42, 'Sam');
     axios.post.mockClear();
   };
+
+  it('requests permission on the linked line using the previewed template', async () => {
+    axios.post.mockResolvedValueOnce({
+      data: { allowed: false, can_request: true, template_id: '993' },
+    });
+    const route = { conversation_id: 17, calling_inbox_id: 42 };
+    await checkPermission(2, 17, 'Maya', 42);
+    expect(axios.post.mock.calls[0][1]).toEqual(route);
+    expect(call.value.state).toBe('permission');
+    await requestPermission();
+    expect(axios.post.mock.calls[1][1]).toEqual({
+      ...route,
+      template_id: '993',
+    });
+    expect(call.value.state).toBe('requested');
+  });
 
   describe.each([
     ['outgoing', false],

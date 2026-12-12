@@ -148,6 +148,12 @@ json.bot_name resource.channel.try(:bot_name) if resource.telegram?
 if resource.whatsapp?
   cloud_voice = CloudVoice.enabled?(resource)
   json.cloud_voice cloud_voice
+  json.calling_inbox_id resource.calling_inbox_id
+  if Current.account_user&.administrator?
+    json.calling_notifier_id resource.calling_notifier_id
+    json.calling_template_id resource.calling_template_id
+    json.messaging_inbox_id resource.messaging_inbox&.id
+  end
   if cloud_voice && Current.account_user&.administrator?
     json.cloud_voice_purpose resource.cloud_voice_purpose
     json.cloud_voice_default_purpose CloudVoice.default_purpose

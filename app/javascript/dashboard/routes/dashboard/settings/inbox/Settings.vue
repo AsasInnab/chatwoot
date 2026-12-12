@@ -27,6 +27,7 @@ import ConfigurationPage from './settingsPage/ConfigurationPage.vue';
 import BandwidthConfiguration from './settingsPage/BandwidthConfiguration.vue';
 import InboxReconnectionRequired from './components/InboxReconnectionRequired.vue';
 import VoiceConfigurationPage from './settingsPage/VoiceConfigurationPage.vue';
+import LinkedCalling from './settingsPage/LinkedCalling.vue';
 import CallAnnouncement from './settingsPage/CallAnnouncement.vue';
 import WhatsappCallingPage from './settingsPage/WhatsappCallingPage.vue';
 import CustomerSatisfactionPage from './settingsPage/CustomerSatisfactionPage.vue';
@@ -69,6 +70,7 @@ export default {
     VoiceConfigurationPage,
     WhatsappCallingPage,
     CallAnnouncement,
+    LinkedCalling,
     CustomerSatisfactionPage,
     FacebookReauthorize,
     GreetingsEditor,
@@ -302,6 +304,7 @@ export default {
 
       if (
         this.inbox.cloud_voice ||
+        this.canLinkCallingInbox ||
         (this.isAWhatsAppCloudChannel &&
           this.isFeatureEnabledonAccount(
             this.accountId,
@@ -321,6 +324,18 @@ export default {
     },
     currentInboxId() {
       return this.$route.params.inboxId;
+    },
+    canLinkCallingInbox() {
+      return (
+        this.isAWhatsAppCloudChannel &&
+        (!this.inbox.cloud_voice || this.inbox.calling_inbox_id) &&
+        !this.inbox.voice_enabled &&
+        Object.hasOwn(this.inbox, 'calling_notifier_id') &&
+        (this.inbox.calling_inbox_id ||
+          this.$store.getters['inboxes/getInboxes'].some(
+            item => item.cloud_voice
+          ))
+      );
     },
     inbox() {
       return this.$store.getters['inboxes/getInbox'](this.currentInboxId);
@@ -1507,8 +1522,13 @@ export default {
           v-if="selectedTabKey === 'calls-configuration'"
           class="mx-6 max-w-4xl"
         >
+          <LinkedCalling
+            v-if="canLinkCallingInbox"
+            :key="inbox.id"
+            :inbox="inbox"
+          />
           <CallAnnouncement
-            v-if="inbox.cloud_voice"
+            v-else-if="inbox.cloud_voice"
             :key="inbox.id"
             :inbox="inbox"
           />

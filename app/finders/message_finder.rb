@@ -7,7 +7,7 @@ class MessageFinder
   end
 
   def perform
-    return chronological_page if WhatsappSyncBatch.inbox_ids.include?(@conversation.inbox_id)
+    return chronological_page if WhatsappSyncBatch.inbox_ids.include?(@conversation.inbox_id) || @conversation.inbox.calling_inbox_id
 
     current_messages
   end

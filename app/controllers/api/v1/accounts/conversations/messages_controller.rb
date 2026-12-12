@@ -3,6 +3,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def index
     @messages = message_finder.perform
+    @linked_events = CloudVoice::LinkedHistory.new(@conversation, pundit_user).fetch(@messages) if @conversation.inbox.calling_inbox_id
   end
 
   def create

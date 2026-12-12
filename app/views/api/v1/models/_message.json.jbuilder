@@ -10,6 +10,7 @@ json.content_attributes message.content_attributes
 json.created_at message.created_at.to_i
 json.private message.private
 json.source_id message.source_id
+json.account_id message.account_id if message.private? && message.source_id.to_s.start_with?('linked-voice/')
 if message.private? && message.source_id.to_s.start_with?('cloud-voice/')
   info = message.additional_attributes&.dig('cloud_voice')
   json.cloud_voice info.slice('direction', 'state', 'seconds', 'capture') if info.is_a?(Hash)

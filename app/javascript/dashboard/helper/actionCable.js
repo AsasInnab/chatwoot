@@ -105,6 +105,9 @@ class ActionCableConnector extends BaseActionCableConnector {
 
   onMessageUpdated = data => {
     this.app.$store.dispatch('updateMessage', data);
+    if (data.private && data.source_id?.startsWith('linked-voice/')) {
+      emitter.emit('linked-voice-updated', data.id);
+    }
   };
 
   onPresenceUpdate = data => {

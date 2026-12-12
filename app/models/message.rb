@@ -148,6 +148,8 @@ class Message < ApplicationRecord
   after_create_commit :execute_after_create_commit_callbacks
 
   after_update_commit :dispatch_update_event
+  after_save_commit :refresh_linked_call, if: -> { private? && source_id.to_s.start_with?('cloud-voice/') }
+  after_update_commit :refresh_linked_message, if: -> { incoming? || additional_attributes&.key?('calling_redirect_for') }
   after_commit :reindex_for_search, if: :should_index?, on: [:create, :update]
 
   def channel_token
@@ -340,6 +342,18 @@ class Message < ApplicationRecord
   end
 
   private
+
+  def refresh_linked_call
+    main = inbox.messaging_inbox
+    CloudVoice::MirrorJob.perform_later(id, main.id) if main
+  end
+
+  def refresh_linked_message
+    return unless inbox.whatsapp? && inbox.messaging_inbox
+
+    original_id = incoming? ? id : additional_attributes['calling_redirect_for']
+    inbox.messaging_inbox.messages.find_by(source_id: "linked-voice/#{original_id}", private: true)&.send_update_event
+  end
 
   def prevent_message_flooding
     # Added this to cover the validation specs in messages

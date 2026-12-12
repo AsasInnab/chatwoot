@@ -191,7 +191,11 @@ const copyConversationId = async () => {
         class="hidden md:flex"
       />
       <DialButton
-        v-if="inbox?.cloud_voice && !currentContact.blocked"
+        v-if="
+          (inbox?.cloud_voice || inbox?.calling_inbox_id) &&
+          !currentContact.blocked
+        "
+        :calling-inbox-id="inbox.calling_inbox_id"
         :account="accountId"
         :conversation="currentChat.id"
         :name="currentContact.name"

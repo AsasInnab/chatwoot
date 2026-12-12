@@ -10,5 +10,9 @@ end
 json.payload do
   json.array! @messages do |message|
     json.partial! 'api/v1/models/message', message: message
+    if @linked_events && message.private? && !message.deleted
+      event = @linked_events[message.source_id.to_s[%r{\Alinked-voice/(\d+)\z}, 1].to_i]
+      json.linked_voice_event { json.partial! 'api/v1/accounts/linked_voice_events/event', event: event } if event
+    end
   end
 end

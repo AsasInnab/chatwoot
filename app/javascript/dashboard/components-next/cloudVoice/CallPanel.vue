@@ -72,6 +72,22 @@ onUnmounted(leave);
         {{ elapsed }}
       </span>
     </div>
+    <div
+      v-if="call.calling_number"
+      class="flex items-center gap-2 text-xs text-n-slate-11"
+    >
+      <span class="i-lucide-phone-outgoing size-4" aria-hidden="true" />
+      {{ $t('CLOUD_VOICE.LINK.VIA', { number: call.calling_number }) }}
+    </div>
+    <div
+      v-if="call.state === 'permission' && call.can_request && call.template"
+      class="p-3 rounded-xl bg-n-slate-2 text-sm whitespace-pre-line break-words"
+    >
+      <p class="mb-1 text-xs text-n-slate-11">
+        {{ $t('CLOUD_VOICE.LINK.APPROVED') }}
+      </p>
+      {{ call.template }}
+    </div>
     <label
       v-if="ready && call.purpose"
       class="flex items-start gap-2 p-3 rounded-xl bg-n-slate-2 cursor-pointer"
@@ -96,7 +112,11 @@ onUnmounted(leave);
       v-if="call.state === 'permission' && !call.can_request"
       class="text-xs text-n-slate-11"
     >
-      {{ $t('CLOUD_VOICE.WINDOW') }}
+      {{
+        call.calling_number
+          ? $t('CLOUD_VOICE.LINK.WINDOW')
+          : $t('CLOUD_VOICE.WINDOW')
+      }}
     </p>
     <Button
       v-if="call.blocked"

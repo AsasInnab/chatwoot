@@ -1,7 +1,8 @@
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import Message from './Message.vue';
 import MeetingCard from '../meetings/MeetingCard.vue';
+import LinkedVoiceEvent from '../cloudVoice/LinkedVoiceEvent.vue';
 import CallHistoryCard from '../cloudVoice/CallHistoryCard.vue';
 import { groupCallHistory } from '../cloudVoice/callHistory';
 import CampaignMessage from './CampaignMessage.vue';
@@ -48,6 +49,17 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['retry']);
+const list = ref(null);
+
+// Keep the latest item above the reply box when a live reference fills in.
+function keepLatestVisible() {
+  const panel = list.value;
+  if (!panel || panel.scrollHeight - panel.clientHeight - panel.scrollTop > 2)
+    return;
+  nextTick(() => {
+    panel.scrollTop = panel.scrollHeight;
+  });
+}
 
 const allMessages = computed(() => {
   return useCamelCase(props.messages, {
@@ -194,7 +206,7 @@ const getInReplyToMessage = parentMessage => {
 </script>
 
 <template>
-  <ul class="px-4 bg-n-surface-1">
+  <ul ref="list" class="px-4 bg-n-surface-1">
     <slot name="beforeAll" />
     <template v-for="(entry, index) in timeline" :key="entry.key">
       <slot
@@ -222,6 +234,18 @@ const getInReplyToMessage = parentMessage => {
         "
         :account="entry.message.accountId"
         :conversation="entry.message.conversationId"
+      />
+      <LinkedVoiceEvent
+        v-else-if="
+          entry.message.private &&
+          !entry.message.contentAttributes?.deleted &&
+          entry.message.sourceId?.startsWith('linked-voice/')
+        "
+        :marker="entry.message"
+        :contact-name="contactName"
+        :can-reply="Boolean(currentChat?.can_reply)"
+        data-clarity-mask="True"
+        @loaded="keepLatestVisible"
       />
       <CallHistoryCard
         v-else-if="entry.message.callHistory"

@@ -47,11 +47,17 @@ function fail(session, error) {
     session.state = 'microphone';
 }
 
-export async function checkPermission(account, conversation, name) {
+export async function checkPermission(
+  account,
+  conversation,
+  name,
+  callingInboxId
+) {
   if (call.value) return;
   call.value = {
     account,
     conversation,
+    callingInboxId,
     name,
     state: 'checking',
   };
@@ -59,6 +65,7 @@ export async function checkPermission(account, conversation, name) {
   try {
     const result = await post(session, '/permission', {
       conversation_id: conversation,
+      calling_inbox_id: callingInboxId,
     });
     Object.assign(session, result, {
       capture: Boolean(result.purpose),
@@ -75,6 +82,8 @@ export async function requestPermission() {
   try {
     await post(session, '/request_permission', {
       conversation_id: session.conversation,
+      calling_inbox_id: session.callingInboxId,
+      template_id: session.template_id,
     });
     session.state = 'requested';
   } catch (error) {
@@ -210,6 +219,7 @@ export async function start() {
       ? await post(session, `/${session.id}/prepare`, { sdp })
       : await post(session, '', {
           conversation_id: session.conversation,
+          calling_inbox_id: session.callingInboxId,
           sdp,
           capture: session.capture,
         });

@@ -338,6 +338,7 @@ Rails.application.routes.draw do
               get :download
             end
           end
+          resources :linked_voice_events, only: [:show]
           resources :cloud_voice, only: [:show, :create], controller: 'cloud_voice' do
             collection do
               post :permission

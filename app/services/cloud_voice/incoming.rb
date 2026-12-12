@@ -30,7 +30,7 @@ class CloudVoice::Incoming
     link = resolve_contact
     return if link.contact.blocked?
 
-    scope = link.contact.conversations.where(inbox_id: @inbox.id)
+    scope = link.conversations
     scope = scope.where.not(status: :resolved) unless @inbox.lock_to_single_conversation
     scope.last || @inbox.conversations.create!(account: @inbox.account, contact: link.contact, contact_inbox: link)
   end

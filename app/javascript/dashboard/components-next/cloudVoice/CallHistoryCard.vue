@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { downloadFile } from '@chatwoot/utils';
 import { messageTimestamp } from 'shared/helpers/timeHelper';
@@ -12,6 +12,13 @@ const props = defineProps({
 });
 const { t } = useI18n();
 const expanded = ref(false);
+
+async function toggleTranscript(event) {
+  const card = event.currentTarget.closest('article');
+  expanded.value = !expanded.value;
+  await nextTick();
+  if (expanded.value) card?.scrollIntoView({ block: 'nearest' });
+}
 const details = computed(() => props.call.info);
 const message = computed(() => props.call.message);
 const parts = computed(() => props.call.parts);
@@ -128,7 +135,7 @@ const download = () =>
           class="transcript-toggle flex items-center w-full gap-2 text-sm font-medium"
           :aria-expanded="expanded"
           :aria-controls="`transcript-${message.id}`"
-          @click="expanded = !expanded"
+          @click="toggleTranscript"
         >
           <span class="i-lucide-text-quote size-4 text-n-teal-11" />
           {{ label('TRANSCRIPT') }}

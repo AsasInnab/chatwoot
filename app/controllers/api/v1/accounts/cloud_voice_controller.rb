@@ -17,19 +17,24 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
 
   def permission
     actions = @client.permissions(address)
-    render json: CloudVoice.options(@conversation.inbox).merge(allowed: actions.include?('start_call'),
-                                          can_request: actions.include?('send_call_permission_request') && @conversation.can_reply?)
+    template = permission_template
+    render json: CloudVoice.options(@calling).merge(
+      allowed: actions.include?('start_call'),
+      calling_number: @main && @calling.channel.phone_number,
+      can_request: actions.include?('send_call_permission_request') && (@conversation&.can_reply? || template.present?),
+      template_id: template&.fetch('id'),
+      template: template && template['components'].find { |part| part['type'] == 'BODY' }['text']
+    )
   end
 
   def request_permission
-    raise CloudVoice::Conflict unless @conversation.can_reply? && @client.permissions(address).include?('send_call_permission_request')
+    raise CloudVoice::Conflict unless @client.permissions(address).include?('send_call_permission_request')
 
-    # An empty override intentionally sends the native permission prompt alone.
-    text = @conversation.inbox.cloud_voice_permission_message || I18n.t('cloud_voice.request')
-    result = @client.ask(address, text)
-    @conversation.messages.create!(account_id: Current.account.id, inbox: @conversation.inbox, sender: current_user,
-                                   message_type: :outgoing, source_id: result.fetch('messages').first.fetch('id'),
-                                   content: text.presence || I18n.t('cloud_voice.permission_requested'))
+    if @conversation.can_reply?
+      send_prompt
+    else
+      send_permission_template
+    end
     head :ok
   end
 
@@ -38,7 +43,7 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
 
     id = @client.dial(address, description, capture?)
     begin
-      session = CloudVoice::Session.create!(@conversation, id, agent: current_user, capture: capture?)
+      session = CloudVoice::Session.create!(@conversation, id, agent: current_user, capture: capture?, main: @main)
     rescue StandardError
       @client.call('terminate', call_id: id)
       raise
@@ -100,13 +105,60 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
     else
       @conversation = Current.account.conversations.find_by!(display_id: params.require(:conversation_id))
     end
-    authorize @conversation, :show?
-    raise Pundit::NotAuthorizedError if @conversation.contact.blocked? && !@session
-    inbox = @conversation.inbox
-    raise Pundit::NotAuthorizedError unless Current.account_user.administrator? || inbox.members.exists?(id: current_user.id)
-    raise ActiveRecord::RecordNotFound unless CloudVoice.enabled?(inbox)
+    verify_access!(@conversation)
+    @calling = @conversation.inbox
+    if !@session && params[:calling_inbox_id].to_s != @calling.calling_inbox_id.to_s
+      raise CloudVoice::Conflict
+    end
+    route_call if !@session && @calling.calling_inbox_id
+    raise ActiveRecord::RecordNotFound unless CloudVoice.enabled?(@calling)
 
-    @client = CloudVoice::Client.new(inbox.channel)
+    @client = CloudVoice::Client.new(@calling.channel)
+  end
+
+  def verify_access!(conversation)
+    authorize conversation, :show?
+    raise Pundit::NotAuthorizedError if !@session && conversation.contact.blocked?
+    raise Pundit::NotAuthorizedError unless CloudVoice::InboxLink.member?(conversation.inbox, current_user)
+  end
+
+  def route_call
+    @main = @conversation
+    @calling = Current.account.inboxes.find(@main.inbox.calling_inbox_id)
+    raise CloudVoice::Conflict unless CloudVoice.enabled?(@calling)
+    raise Pundit::NotAuthorizedError unless CloudVoice::InboxLink.member?(@calling, current_user)
+
+    route = CloudVoice::InboxLink.new(@main, @calling)
+    @linked_address = route.address
+    raise CloudVoice::Conflict unless @linked_address
+
+    @conversation = route.conversation(create: action_name != 'permission')
+    verify_access!(@conversation) if @conversation
+    raise CloudVoice::Conflict if !@conversation && action_name != 'permission'
+  end
+
+  def permission_template
+    return unless @main && !@conversation&.can_reply?
+
+    CloudVoice::InboxLink.permission_template(@main.inbox)
+  end
+
+  def send_permission_template
+    template = permission_template
+    raise CloudVoice::Conflict unless template && params[:template_id].to_s == template['id'].to_s
+
+    body = template['components'].find { |part| part['type'] == 'BODY' }
+    @conversation.messages.create!(account: Current.account, inbox: @calling, sender: current_user,
+                                   message_type: :outgoing, content: body['text'],
+                                   additional_attributes: { template_params: template.slice('name', 'language', 'category') })
+  end
+
+  def send_prompt
+    text = @calling.cloud_voice_permission_message || I18n.t('cloud_voice.request')
+    result = @client.ask(address, text)
+    @conversation.messages.create!(account: Current.account, inbox: @calling, sender: current_user,
+                                   message_type: :outgoing, source_id: result.fetch('messages').first.fetch('id'),
+                                   content: text.presence || I18n.t('cloud_voice.permission_requested'))
   end
 
   def description
@@ -125,6 +177,8 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
   end
 
   def address
+    return @linked_address if @linked_address
+
     value = @conversation.contact_inbox.source_id.to_s
     raise CloudVoice::Invalid unless value.match?(RegexHelper::WHATSAPP_CHANNEL_REGEX)
 

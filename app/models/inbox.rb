@@ -68,6 +68,9 @@ class Inbox < ApplicationRecord
 
   belongs_to :account
   belongs_to :portal, optional: true
+  belongs_to :calling_inbox, class_name: 'Inbox', optional: true
+  belongs_to :calling_notifier, class_name: 'User', optional: true
+  has_one :messaging_inbox, class_name: 'Inbox', foreign_key: :calling_inbox_id, inverse_of: :calling_inbox
 
   belongs_to :channel, polymorphic: true, dependent: :destroy
 
@@ -96,6 +99,7 @@ class Inbox < ApplicationRecord
   after_create_commit :dispatch_create_event
   after_create_commit :schedule_cloud_voice_setup, if: :whatsapp?
   after_update_commit :dispatch_update_event
+  after_update_commit :link_existing_calls, if: :saved_change_to_calling_inbox_id?
   after_destroy_commit :invalidate_filtered_unread_counts_after_destroy
 
   scope :order_by_name, -> { order('lower(name) ASC') }
@@ -250,6 +254,10 @@ class Inbox < ApplicationRecord
 
   def display_name_from_email
     channel.email.split('@').first.parameterize.titleize
+  end
+
+  def link_existing_calls
+    CloudVoice::LinkHistoryJob.perform_later(id, calling_inbox_id) if calling_inbox_id
   end
 
   def schedule_cloud_voice_setup

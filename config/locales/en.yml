@@ -31,6 +31,9 @@
 
 en:
   cloud_voice:
+    linked_message: Message received on the WhatsApp calling number
+    linked_call: WhatsApp call on the linked number
+    redirect: "Thanks for reaching out. We use this number for scheduled calls. Please message our team here for assistance.\n\n%{link}"
     ringing: Incoming WhatsApp call
     dialing: Outgoing WhatsApp call
     connecting: Connecting WhatsApp call

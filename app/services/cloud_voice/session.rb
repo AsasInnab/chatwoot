@@ -2,11 +2,12 @@
 class CloudVoice::Session
   attr_reader :note
 
-  def self.create!(conversation, call_id, agent: nil, capture: false)
+  def self.create!(conversation, call_id, agent: nil, capture: false, main: nil)
     direction = agent ? 'outgoing' : 'incoming'
     state = agent ? 'dialing' : 'ringing'
     attributes = { 'direction' => direction, 'state' => state, 'capture' => capture,
                    'signature' => signature(conversation, call_id) }
+    attributes['main_id'] = main.id if main
     note = conversation.messages.create!(account_id: conversation.account_id, inbox_id: conversation.inbox_id,
                                          private: true, message_type: :outgoing, sender: agent, source_id: "cloud-voice/#{call_id}",
                                          additional_attributes: { 'cloud_voice' => attributes }, content: I18n.t("cloud_voice.#{state}"))

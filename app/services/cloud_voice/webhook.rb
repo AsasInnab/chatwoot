@@ -42,6 +42,7 @@ class CloudVoice::Webhook
     return unless %w[accept reject].include?(reply)
 
     # Keep the message id and context for Chatwoot's normal deduplication and reply threading.
+    message[:cloud_voice_permission] = reply
     message.delete(:interactive)
     message[:type] = 'text'
     message[:text] = { body: I18n.t(reply == 'accept' ? 'cloud_voice.approved' : 'cloud_voice.denied') }
