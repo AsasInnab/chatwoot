@@ -45,8 +45,26 @@ RSpec.describe CloudVoice::MirrorJob do
     expect(chat.reload.can_reply?).to be_falsey
   end
 
-  it 'ignores call consent and stale work after unlinking' do
-    described_class.perform_now(incoming(cloud_voice_permission: 'accept').id, main.id)
+  it 'shows a grant once without redirecting the customer or opening the main reply window' do
+    grant = incoming(cloud_voice_permission: 'accept')
+    2.times { described_class.perform_now(grant.id, main.id) }
+    expect(chat.messages.pluck(:source_id, :private)).to eq([["linked-voice/#{grant.id}", true]])
+    expect(calls.messages.outgoing).to be_empty
+    expect(chat.reload.can_reply?).to be_falsey
+  end
+
+  it 'backfills only explicit grants, preserving their time without sending replies' do
+    grant = incoming(cloud_voice_permission: 'accept')
+    incoming(cloud_voice_permission: 'reject')
+    incoming.update!(content: I18n.t('cloud_voice.approved'))
+    2.times { CloudVoice::LinkHistoryJob.perform_now(main.id, line.id) }
+    expect(chat.messages.sole.source_id).to eq("linked-voice/#{grant.id}")
+    expect(chat.messages.sole.created_at).to eq(grant.reload.created_at)
+    expect(calls.messages.outgoing).to be_empty
+  end
+
+  it 'ignores declined permission and stale work after unlinking' do
+    described_class.perform_now(incoming(cloud_voice_permission: 'reject').id, main.id)
     main.update!(calling_inbox: nil)
     described_class.perform_now(incoming.id, main.id)
     expect(chat.messages).to be_empty

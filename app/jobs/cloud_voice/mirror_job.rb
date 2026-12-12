@@ -12,8 +12,8 @@ class CloudVoice::MirrorJob < ApplicationJob
 
     @historical = historical
     @source = original(message)
-    return if @historical && !@source&.private?
-    return unless @source && (@source.private? || customer_message?)
+    return unless @source
+    return unless @source.private? || permission_granted? || (!@historical && customer_message?)
 
     @source.with_lock do
       existing = @main.messages.find_by(source_id: reference, private: true)
@@ -40,9 +40,16 @@ class CloudVoice::MirrorJob < ApplicationJob
     message.conversation.messages.find_by(private: true, source_id: parent) if parent != message.source_id
   end
 
+  def from_contact?
+    @source.incoming? && !@source.private? && @source.sender.is_a?(Contact) && !@source.content_attributes['is_unsupported']
+  end
+
+  def permission_granted?
+    from_contact? && @source.content_attributes['cloud_voice_permission'] == 'accept'
+  end
+
   def customer_message?
-    @source.incoming? && !@source.private? && @source.sender.is_a?(Contact) &&
-      @source.content_attributes['cloud_voice_permission'].blank? && !@source.content_attributes['is_unsupported']
+    from_contact? && @source.content_attributes['cloud_voice_permission'].blank?
   end
 
   def reference
