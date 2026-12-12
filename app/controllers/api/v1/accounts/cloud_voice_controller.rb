@@ -20,6 +20,7 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
     template = permission_template
     render json: CloudVoice.options(@calling).merge(
       allowed: actions.include?('start_call'),
+      last_request: CloudVoice::PermissionDelivery.recent(@conversation, template),
       calling_number: @main && @calling.channel.phone_number,
       can_request: actions.include?('send_call_permission_request') && (@conversation&.can_reply? || template.present?),
       template_id: template&.fetch('id'),
@@ -30,12 +31,15 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
   def request_permission
     raise CloudVoice::Conflict unless @client.permissions(address).include?('send_call_permission_request')
 
-    if @conversation.can_reply?
-      send_prompt
-    else
-      send_permission_template
-    end
-    head :ok
+    message = @conversation.can_reply? ? send_prompt : send_permission_template
+    render json: CloudVoice::PermissionDelivery.status(message)
+  end
+
+  def permission_status
+    raise ActiveRecord::RecordNotFound unless @conversation
+
+    message = CloudVoice::PermissionDelivery.requests(@conversation).find(params.require(:message_id))
+    render json: CloudVoice::PermissionDelivery.status(message)
   end
 
   def create
@@ -132,9 +136,10 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
     @linked_address = route.address
     raise CloudVoice::Conflict unless @linked_address
 
-    @conversation = route.conversation(create: action_name != 'permission')
+    create_thread = %w[request_permission create].include?(action_name)
+    @conversation = route.conversation(create: create_thread)
     verify_access!(@conversation) if @conversation
-    raise CloudVoice::Conflict if !@conversation && action_name != 'permission'
+    raise CloudVoice::Conflict if !@conversation && create_thread
   end
 
   def permission_template
@@ -147,10 +152,11 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
     template = permission_template
     raise CloudVoice::Conflict unless template && params[:template_id].to_s == template['id'].to_s
 
+    template_params = template.slice('name', 'language', 'category')
     body = template['components'].find { |part| part['type'] == 'BODY' }
     @conversation.messages.create!(account: Current.account, inbox: @calling, sender: current_user,
                                    message_type: :outgoing, content: body['text'],
-                                   additional_attributes: { template_params: template.slice('name', 'language', 'category') })
+                                   additional_attributes: { call_permission_request: true, template_params: template_params })
   end
 
   def send_prompt
@@ -158,6 +164,7 @@ class Api::V1::Accounts::CloudVoiceController < Api::V1::Accounts::BaseControlle
     result = @client.ask(address, text)
     @conversation.messages.create!(account: Current.account, inbox: @calling, sender: current_user,
                                    message_type: :outgoing, source_id: result.fetch('messages').first.fetch('id'),
+                                   additional_attributes: { call_permission_request: true },
                                    content: text.presence || I18n.t('cloud_voice.permission_requested'))
   end
 

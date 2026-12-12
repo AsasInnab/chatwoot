@@ -343,6 +343,7 @@ Rails.application.routes.draw do
             collection do
               post :permission
               post :request_permission
+              get :permission_status
             end
             member do
               post :prepare

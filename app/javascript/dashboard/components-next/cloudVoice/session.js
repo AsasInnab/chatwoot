@@ -6,6 +6,7 @@ import { AudioPeer } from './peer';
 export const call = ref(null);
 let peer;
 let poll;
+let deliveryTimer;
 let ringtone;
 let activeRequest = false;
 
@@ -24,6 +25,7 @@ function stopRinging() {
 function release() {
   stopRinging();
   clearInterval(poll);
+  clearTimeout(deliveryTimer);
   peer?.close();
   peer = null;
 }
@@ -45,6 +47,58 @@ function fail(session, error) {
     )
   )
     session.state = 'microphone';
+}
+
+const requestRoute = session => ({
+  conversation_id: session.conversation,
+  calling_inbox_id: session.callingInboxId,
+});
+
+// A 200 response only acknowledges submission. Wait for the native WhatsApp receipt.
+async function trackDelivery(session, receipt, attempts = 0) {
+  if (session !== call.value) return;
+  if (attempts > 0) {
+    try {
+      const result = await axios.get(
+        path(session.account, '/permission_status'),
+        {
+          params: { ...requestRoute(session), message_id: session.receiptId },
+          timeout: 8000,
+        }
+      );
+      receipt = result.data;
+    } catch {
+      if (session === call.value) session.state = 'unconfirmed';
+      return;
+    }
+  }
+  if (session !== call.value) return;
+  if (receipt?.delivery === 'failed') {
+    session.deliveryError = receipt.code || 0;
+    session.state = 'undelivered';
+    return;
+  }
+  if (receipt?.delivery === 'delivered') {
+    session.state = 'delivered';
+    return;
+  }
+  session.receiptId = receipt?.message_id;
+  if (!session.receiptId || attempts >= 12) {
+    session.state = 'unconfirmed';
+    return;
+  }
+  session.state = 'pending';
+  deliveryTimer = setTimeout(
+    () => trackDelivery(session, null, attempts + 1),
+    attempts < 4 ? 1500 : 5000
+  );
+}
+
+export function checkDelivery() {
+  const session = call.value;
+  if (session?.state !== 'unconfirmed' || !session.receiptId) return;
+  session.state = 'pending';
+  trackDelivery(session, null, 1);
 }
 
 export async function checkPermission(
@@ -71,6 +125,16 @@ export async function checkPermission(
       capture: Boolean(result.purpose),
       state: result.allowed ? 'ready' : 'permission',
     });
+    const last = result.last_request;
+    if (session !== call.value || result.allowed || !last) return;
+    if (
+      last.delivery === 'pending' ||
+      (last.delivery === 'delivered' && !result.can_request)
+    ) {
+      trackDelivery(session, last);
+    } else if (last.delivery === 'failed') {
+      session.deliveryError = last.code || 0;
+    }
   } catch (error) {
     fail(session, error);
   }
@@ -78,16 +142,30 @@ export async function checkPermission(
 
 export async function requestPermission() {
   const session = call.value;
-  session.state = 'checking';
+  if (session?.state !== 'permission' || !session.can_request) return;
+  session.state = 'submitting';
+  delete session.deliveryError;
   try {
-    await post(session, '/request_permission', {
-      conversation_id: session.conversation,
-      calling_inbox_id: session.callingInboxId,
+    const receipt = await post(session, '/request_permission', {
+      ...requestRoute(session),
       template_id: session.template_id,
     });
-    session.state = 'requested';
+    trackDelivery(session, receipt);
   } catch (error) {
-    fail(session, error);
+    if (session !== call.value) return;
+    if (error.response?.status === 409) {
+      fail(session, error);
+      return;
+    }
+    if (
+      !error.response?.status ||
+      (error.response.status >= 500 && !error.response.data?.code)
+    ) {
+      session.state = 'unconfirmed';
+      return;
+    }
+    session.deliveryError = error.response.data?.code || 0;
+    session.state = 'undelivered';
   }
 }
 

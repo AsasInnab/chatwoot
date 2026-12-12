@@ -10,13 +10,21 @@ import {
   decline,
   hangup,
   requestPermission,
+  checkDelivery,
   mute,
   play,
   leave,
 } from './session';
 
 const props = defineProps({ account: { type: Number, required: true } });
-const { tm, rt } = useI18n();
+const { tm, rt, t } = useI18n();
+const deliveryReason = computed(() => {
+  const code = call.value.deliveryError;
+  if (code === 131042) return t('CLOUD_VOICE.DELIVERY.BILLING');
+  if (code === 131047) return t('CLOUD_VOICE.DELIVERY.WINDOW');
+  if (code === 131026) return t('CLOUD_VOICE.DELIVERY.UNREACHABLE');
+  return t('CLOUD_VOICE.DELIVERY.OTHER');
+});
 const now = useNow({ interval: 1000 });
 const elapsed = computed(() => {
   const seconds = Math.max(
@@ -79,6 +87,32 @@ onUnmounted(leave);
       <span class="i-lucide-phone-outgoing size-4" aria-hidden="true" />
       {{ $t('CLOUD_VOICE.LINK.VIA', { number: call.calling_number }) }}
     </div>
+    <div
+      v-if="call.deliveryError != null"
+      role="alert"
+      class="flex items-start gap-2.5 p-3 rounded-xl bg-n-ruby-2 text-n-ruby-11"
+    >
+      <span
+        class="i-lucide-circle-alert size-4 shrink-0 mt-0.5"
+        aria-hidden="true"
+      />
+      <div class="text-sm leading-5">
+        <p class="font-medium">
+          {{
+            call.state === 'permission'
+              ? $t('CLOUD_VOICE.DELIVERY.PREVIOUS')
+              : $t('CLOUD_VOICE.DELIVERY.FAILED')
+          }}
+        </p>
+        <p class="mt-1 text-n-slate-12">{{ deliveryReason }}</p>
+        <p v-if="call.deliveryError" class="mt-2 text-xs">
+          {{ $t('CLOUD_VOICE.CODE', { code: call.deliveryError }) }}
+        </p>
+      </div>
+    </div>
+    <p v-else-if="call.state === 'unconfirmed'" class="text-sm text-n-slate-11">
+      {{ $t('CLOUD_VOICE.DELIVERY.WAIT') }}
+    </p>
     <div
       v-if="call.state === 'permission' && call.can_request && call.template"
       class="p-3 rounded-xl bg-n-slate-2 text-sm whitespace-pre-line break-words"
@@ -173,6 +207,12 @@ onUnmounted(leave);
               : $t('CLOUD_VOICE.DIAL')
           "
           @click="start"
+        />
+        <Button
+          v-if="call.state === 'unconfirmed' && call.receiptId"
+          icon="i-lucide-refresh-cw"
+          :label="$t('CLOUD_VOICE.DELIVERY.CHECK')"
+          @click="checkDelivery()"
         />
         <Button
           v-if="call.state === 'permission' && call.can_request"

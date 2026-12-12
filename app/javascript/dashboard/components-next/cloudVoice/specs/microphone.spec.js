@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   call,
   checkPermission,
+  checkDelivery,
   dismiss,
   hangup,
   refresh,
@@ -83,12 +84,53 @@ describe('Microphone access during WhatsApp call setup', () => {
     await checkPermission(2, 17, 'Maya', 42);
     expect(axios.post.mock.calls[0][1]).toEqual(route);
     expect(call.value.state).toBe('permission');
+    axios.post.mockResolvedValueOnce({
+      data: { message_id: 66, delivery: 'pending' },
+    });
     await requestPermission();
     expect(axios.post.mock.calls[1][1]).toEqual({
       ...route,
       template_id: '993',
     });
-    expect(call.value.state).toBe('requested');
+    expect(call.value.state).toBe('pending');
+    axios.get.mockResolvedValueOnce({
+      data: { delivery: 'failed', code: 131042 },
+    });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(call.value).toMatchObject({
+      state: 'undelivered',
+      deliveryError: 131042,
+    });
+    expect(axios.get.mock.calls[0][1].params).toEqual({
+      ...route,
+      message_id: 66,
+    });
+    expect(axios.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('rechecks a pending request after network loss without resending', async () => {
+    axios.post.mockResolvedValueOnce({
+      data: { last_request: { message_id: 66, delivery: 'pending' } },
+    });
+    await checkPermission(2, 17, 'Maya', 42);
+    axios.get.mockRejectedValueOnce(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(call.value.state).toBe('unconfirmed');
+    axios.get.mockResolvedValueOnce({ data: { delivery: 'delivered' } });
+    checkDelivery();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(call.value.state).toBe('delivered');
+    expect(axios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops checking delivery when the panel is closed', async () => {
+    axios.post.mockResolvedValueOnce({
+      data: { last_request: { message_id: 66, delivery: 'pending' } },
+    });
+    await checkPermission(2, 17, 'Maya', 42);
+    dismiss();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(axios.get).not.toHaveBeenCalled();
   });
 
   describe.each([
