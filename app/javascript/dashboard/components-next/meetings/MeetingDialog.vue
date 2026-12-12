@@ -369,13 +369,33 @@ async function cancelMeeting() {
     true
   );
 }
+// An older API response may still contain a private dashboard link.
+const googleCalendarUrl = computed(() => {
+  const url = meeting.value?.calendarUrl;
+  return url?.startsWith('https://calendar.google.com/calendar/r/eventedit?')
+    ? url
+    : '';
+});
+function downloadCalendar() {
+  const file = meeting.value?.calendarFile;
+  if (!file) return;
+  const url = URL.createObjectURL(
+    new Blob([file], { type: 'text/calendar;charset=utf-8' })
+  );
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = whatsapp.value ? 'WhatsApp-call.ics' : 'Google-Meet.ics';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 async function copyCalendarLink() {
+  if (!googleCalendarUrl.value) return;
   calendarCopied.value = false;
   showCalendarInput.value = false;
   linkCopied.value = false;
   error.value = '';
   try {
-    await copyTextToClipboard(meeting.value.calendarUrl);
+    await copyTextToClipboard(googleCalendarUrl.value);
     calendarCopied.value = true;
   } catch {
     error.value = t('MEETINGS.COPY_LINK_HELP');
@@ -710,15 +730,16 @@ watch(meeting, scheduleRefresh);
               t('MEETINGS.ABSENT_LINK')
             }}</span>
             <div
-              v-if="meeting.calendarUrl"
+              v-if="googleCalendarUrl || meeting.calendarFile"
               class="mt-3 rounded-xl border border-n-weak p-3"
             >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="flex items-center gap-2 text-sm font-medium">
-                  <span class="i-lucide-calendar-plus size-4 text-n-teal-11" />
-                  {{ t('MEETINGS.GUEST_CALENDAR') }}
-                </span>
+              <span class="flex items-center gap-2 text-sm font-medium">
+                <span class="i-lucide-calendar-plus size-4 text-n-teal-11" />
+                {{ t('MEETINGS.GUEST_CALENDAR') }}
+              </span>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
                 <Button
+                  v-if="googleCalendarUrl"
                   type="button"
                   sm
                   slate
@@ -727,12 +748,22 @@ watch(meeting, scheduleRefresh);
                   :label="t('MEETINGS.COPY_CALENDAR')"
                   @click="copyCalendarLink"
                 />
+                <Button
+                  v-if="meeting.calendarFile"
+                  type="button"
+                  sm
+                  slate
+                  ghost
+                  icon="i-lucide-download"
+                  :label="t('MEETINGS.DOWNLOAD_CALENDAR')"
+                  @click="downloadCalendar"
+                />
               </div>
               <input
                 v-if="showCalendarInput"
                 ref="calendarLinkInput"
                 readonly
-                :value="meeting.calendarUrl"
+                :value="googleCalendarUrl"
                 class="mt-2 !mb-0 w-full"
                 :aria-label="t('MEETINGS.GUEST_CALENDAR')"
               />

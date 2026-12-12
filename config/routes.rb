@@ -1,6 +1,4 @@
 Rails.application.routes.draw do
-  get '/calendar/invite', to: 'guest_calendars#show', as: :guest_calendar
-
   # AUTH STARTS
   mount_devise_token_auth_for 'User', at: 'auth', controllers: {
     confirmations: 'devise_overrides/confirmations',

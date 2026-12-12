@@ -58,15 +58,37 @@ describe('meeting dialog interactions', () => {
           duration: 30,
           status: 'scheduled',
           meeting_type: 'whatsapp',
-          calendar_url: 'https://example.org/calendar/invite?token=demo',
+          calendar_url:
+            'https://calendar.google.com/calendar/r/eventedit?action=TEMPLATE',
+          calendar_file: 'BEGIN:VCALENDAR',
         },
       }),
       { meetingId: 5 }
     );
     await flushPromises();
     expect(dialog.text()).toContain('MEETINGS.COPY_CALENDAR');
+    expect(dialog.text()).toContain('MEETINGS.DOWNLOAD_CALENDAR');
     expect(dialog.text()).not.toContain('MEETINGS.ABSENT_LINK');
     expect(dialog.find('a').exists()).toBe(false);
+  });
+
+  it('never offers an old internal invitation URL', async () => {
+    const dialog = openDialog(
+      Promise.resolve({
+        data: {
+          id: 6,
+          title: 'Coffee',
+          starts_at: '2030-01-01T12:00:00Z',
+          duration: 30,
+          status: 'scheduled',
+          meeting_type: 'whatsapp',
+          calendar_url: 'https://crm.example.org/calendar/invite?token=old',
+        },
+      }),
+      { meetingId: 6 }
+    );
+    await flushPromises();
+    expect(dialog.text()).not.toContain('MEETINGS.COPY_CALENDAR');
   });
 
   it('uses the booking frame while loading and ignores a read that resolves after dismissal', async () => {

@@ -8,14 +8,16 @@ class Meetings::GuestInvitation
   end
 
   def google_url
+    # Keep the WhatsApp link compact. Free-form notes stay out of the URL.
     params = { action: 'TEMPLATE', text: @meeting.title, dates: "#{timestamp(@meeting.starts_at)}/#{timestamp(@meeting.ends_at)}",
-               location: location, details: ERB::Util.html_escape(details).gsub("\n", '<br>') }
+               location: location }
+    params[:details] = 'Your host will call you on WhatsApp.' if @meeting.whatsapp?
     "https://calendar.google.com/calendar/r/eventedit?#{URI.encode_www_form(params)}"
   end
 
   def ical
-    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Chatwoot//Meetings//EN', 'BEGIN:VEVENT',
-             "UID:#{Digest::SHA256.hexdigest(@meeting.event_id)}@chatwoot", "DTSTAMP:#{timestamp(@meeting.updated_at)}",
+    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Calendar//Meeting Invitation//EN', 'BEGIN:VEVENT',
+             "UID:#{Digest::SHA256.hexdigest(@meeting.event_id)}", "DTSTAMP:#{timestamp(@meeting.updated_at)}",
              "DTSTART:#{timestamp(@meeting.starts_at)}", "DTEND:#{timestamp(@meeting.ends_at)}",
              "SUMMARY:#{escape(@meeting.title)}", "LOCATION:#{escape(location)}", "DESCRIPTION:#{escape(details)}"]
     lines << "URL:#{location}" unless @meeting.whatsapp?

@@ -129,7 +129,9 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   def present
     data = @meeting.card.merge(transcript: @meeting.transcript)
     if @meeting.shareable?
-      data[:calendar_url] = ENV.fetch('FRONTEND_URL').delete_suffix('/') + guest_calendar_path(token: @meeting.invitation_token)
+      invite = Meetings::GuestInvitation.new(@meeting)
+      data[:calendar_url] = invite.google_url
+      data[:calendar_file] = invite.ical
     end
     render json: data
   end
