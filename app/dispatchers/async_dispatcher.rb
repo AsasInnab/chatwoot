@@ -19,8 +19,9 @@ class AsyncDispatcher < BaseDispatcher
       ParticipationListener.instance,
       Conversations::UnreadCounts::Listener.instance,
       ReportingEventListener.instance,
-      WebhookListener.instance
-    ]
+      WebhookListener.instance,
+      (CoffeeInboxListener.instance if ENV['COFFEE_INBOX_CONFIG'].present?)
+    ].compact
   end
 end
 
