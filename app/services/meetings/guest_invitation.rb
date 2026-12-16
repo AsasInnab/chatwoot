@@ -4,7 +4,7 @@ class Meetings::GuestInvitation
   end
 
   def location
-    @meeting.whatsapp? ? 'WhatsApp call' : @meeting.meet_url
+    @meeting.calendar_location
   end
 
   def google_url
@@ -20,7 +20,7 @@ class Meetings::GuestInvitation
              "UID:#{Digest::SHA256.hexdigest(@meeting.event_id)}", "DTSTAMP:#{timestamp(@meeting.updated_at)}",
              "DTSTART:#{timestamp(@meeting.starts_at)}", "DTEND:#{timestamp(@meeting.ends_at)}",
              "SUMMARY:#{escape(@meeting.title)}", "LOCATION:#{escape(location)}", "DESCRIPTION:#{escape(details)}"]
-    lines << "URL:#{location}" unless @meeting.whatsapp?
+    lines << "URL:#{location}" if @meeting.google_meet?
     lines.concat(['BEGIN:VALARM', "TRIGGER:-PT#{ConversationMeeting::REMINDER_MINUTES}M", 'ACTION:DISPLAY',
                   'DESCRIPTION:Meeting reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'])
     lines.map { |line| fold(line) }.join("\r\n") + "\r\n"

@@ -48,6 +48,87 @@ describe('meeting dialog interactions', () => {
     expect(dialog.find('[value="whatsapp"]').exists()).toBe(false);
   });
 
+  it('books an in-person meeting without calling enabled and opens the address in Maps', async () => {
+    const dialog = openDialog(Promise.resolve(calendar));
+    await flushPromises();
+    await dialog.get('[value="in_person"]').setValue(true);
+    expect(dialog.get('.meeting-description').element.value).toBe(
+      'MEETINGS.IN_PERSON_DESCRIPTION'
+    );
+    const address = dialog.get('[name="location"]');
+    await address.setValue('  ');
+    expect(dialog.get('button[type="submit"]').element.disabled).toBe(true);
+    await address.setValue(' Tower A & B ');
+    await dialog.get('input[type="email"]').setValue('guest@example.com');
+    window.axios.post = vi.fn(async (url, data) => ({
+      data: {
+        ...data,
+        id: 8,
+        status: 'scheduled',
+        calendar_file: 'BEGIN:VCALENDAR',
+      },
+    }));
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(window.axios.post).toHaveBeenCalledWith(
+      '/api/v1/accounts/1/conversations/2/meetings',
+      expect.objectContaining({
+        meeting_type: 'in_person',
+        location: 'Tower A & B',
+        guest_email: 'guest@example.com',
+      })
+    );
+    expect(dialog.get('a').attributes('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Tower%20A%20%26%20B'
+    );
+    expect(dialog.text()).toContain('MEETINGS.DOWNLOAD_CALENDAR');
+    expect(dialog.text()).not.toContain('MEETINGS.ABSENT_LINK');
+    expect(dialog.text()).not.toContain('MEETINGS.JOIN');
+  });
+
+  it('excludes a previous address when switching to a video meeting', async () => {
+    const dialog = openDialog(Promise.resolve(calendar));
+    await flushPromises();
+    await dialog.get('[value="in_person"]').setValue(true);
+    await dialog.get('[name="location"]').setValue('Private office');
+    await dialog.get('[value="google_meet"]').setValue(true);
+    expect(dialog.find('[name="location"]').exists()).toBe(false);
+    window.axios.post = vi.fn().mockRejectedValue(new Error());
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(window.axios.post.mock.calls[0][1]).not.toHaveProperty('location');
+  });
+
+  it('loads and resubmits the address on edit', async () => {
+    const data = {
+      id: 9,
+      meeting_type: 'in_person',
+      title: 'Coffee',
+      status: 'scheduled',
+      location: 'Office A',
+      duration: 30,
+      starts_at: '2030-01-01T12:00:00Z',
+    };
+    const dialog = openDialog(Promise.resolve({ data }), {
+      meetingId: 9,
+      initialView: 'reschedule',
+    });
+    await flushPromises();
+    const address = dialog.get('[name="location"]');
+    expect(address.element.value).toBe('Office A');
+    await address.setValue('Office B');
+    window.axios.patch = vi
+      .fn()
+      .mockResolvedValue({ data: { ...data, location: 'Office B' } });
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(window.axios.patch).toHaveBeenCalledWith(
+      '/api/v1/accounts/1/conversations/2/meetings/9',
+      expect.objectContaining({ location: 'Office B' })
+    );
+    expect(dialog.text()).toContain('Office B');
+  });
+
   it('shows the guest calendar button without a video link on scheduled calls', async () => {
     const dialog = openDialog(
       Promise.resolve({

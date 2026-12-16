@@ -2,7 +2,11 @@ class ConversationMeeting < ApplicationRecord
   REMINDER_MINUTES = 15
 
   belongs_to :conversation
-  validates :meeting_type, inclusion: { in: %w[google_meet whatsapp] }
+  normalizes :location, with: ->(value) { value.strip.presence }
+
+  validates :meeting_type, inclusion: { in: %w[google_meet whatsapp in_person] }
+  validates :location, presence: true, length: { maximum: 500 }, if: :in_person?
+  validates :location, absence: true, unless: :in_person?
   validates :description, length: { maximum: 4000 }
   validates :title, presence: true, length: { maximum: 160 }
   validates :request_key, format: { with: /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i }
@@ -16,12 +20,27 @@ class ConversationMeeting < ApplicationRecord
     meeting_type == 'whatsapp'
   end
 
+  def in_person?
+    meeting_type == 'in_person'
+  end
+
+  def google_meet?
+    meeting_type == 'google_meet'
+  end
+
+  def calendar_location
+    return 'WhatsApp call' if whatsapp?
+    return location if in_person?
+
+    meet_url
+  end
+
   def ends_at
     starts_at + duration.minutes
   end
 
   def shareable?
-    status == 'scheduled' && ends_at.future? && (whatsapp? || meet_url.present?)
+    status == 'scheduled' && ends_at.future? && calendar_location.present?
   end
 
   def event_id
@@ -29,7 +48,7 @@ class ConversationMeeting < ApplicationRecord
   end
 
   def card
-    slice(:id, :meeting_type, :title, :guest_email, :host_email, :starts_at, :duration, :description, :status, :meet_url)
+    slice(:id, :meeting_type, :location, :title, :guest_email, :host_email, :starts_at, :duration, :description, :status, :meet_url)
       .merge(has_transcript: transcript.present?)
   end
 

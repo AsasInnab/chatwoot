@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import Button from 'next/button/Button.vue';
 import MeetingDialog from './MeetingDialog.vue';
 import MeetingJoinLink from './MeetingJoinLink.vue';
-import { displayTime, statusKey, safeMeet } from './meeting';
+import { displayTime, meetingService, statusKey, safeMeet } from './meeting';
 const props = defineProps({
   meeting: { type: Object, required: true },
   account: Number,
@@ -12,7 +12,7 @@ const props = defineProps({
 });
 const { t } = useI18n();
 const activeView = ref(null);
-const whatsapp = computed(() => props.meeting.meetingType === 'whatsapp');
+const service = computed(() => meetingService(props.meeting.meetingType));
 const cancelled = computed(() => props.meeting.status === 'cancelled');
 const canJoin = computed(
   () =>
@@ -38,9 +38,9 @@ const month = computed(() =>
           <span
             aria-hidden="true"
             class="size-4 text-n-teal-11"
-            :class="whatsapp ? 'i-lucide-phone' : 'i-lucide-video'"
+            :class="service.icon"
           />
-          {{ t(whatsapp ? 'MEETINGS.WHATSAPP' : 'MEETINGS.SERVICE') }}
+          {{ t(service.label) }}
         </p>
         <p class="m-0 flex items-center gap-1 text-xs text-n-slate-11">
           <span
@@ -78,6 +78,12 @@ const month = computed(() =>
           <span class="block text-xs text-n-slate-11">
             {{ displayTime(meeting.startsAt) }} ·
             {{ t('MEETINGS.MINUTES', { n: meeting.duration }) }}
+          </span>
+          <span
+            v-if="meeting.location"
+            class="mt-1 block break-words text-xs text-n-slate-11"
+          >
+            {{ meeting.location }}
           </span>
           <span
             class="mt-1 mb-0 text-xs font-medium"

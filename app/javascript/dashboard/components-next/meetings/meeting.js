@@ -1,6 +1,30 @@
 import { formatInTimeZone, zonedTimeToUtc } from 'date-fns-tz';
 import { useCamelCase } from 'dashboard/composables/useTransformKeys';
 
+export const meetingTypes = [
+  {
+    value: 'google_meet',
+    label: 'MEETINGS.SERVICE',
+    icon: 'i-lucide-video',
+    fileName: 'Google-Meet.ics',
+  },
+  {
+    value: 'whatsapp',
+    label: 'MEETINGS.WHATSAPP',
+    icon: 'i-lucide-phone',
+    fileName: 'WhatsApp-call.ics',
+  },
+  {
+    value: 'in_person',
+    label: 'MEETINGS.IN_PERSON',
+    icon: 'i-lucide-map-pin',
+    fileName: 'In-person-meeting.ics',
+  },
+];
+
+export const meetingService = type =>
+  meetingTypes.find(item => item.value === type) || meetingTypes[0];
+
 export const calendarPath = account =>
   `/api/v1/accounts/${account}/meeting_calendar`;
 export const meetingsPath = (account, conversation) =>
@@ -88,6 +112,7 @@ export function meetingDescriptionTemplate(t) {
   return {
     text: t('MEETINGS.DESCRIPTION_TEMPLATE', { topic, agenda, preparation }),
     callText: t('MEETINGS.CALL_DESCRIPTION', { topic }),
+    inPersonText: t('MEETINGS.IN_PERSON_DESCRIPTION', { topic }),
     forInvitation(text) {
       const withTopic = text.replaceAll(topic, fallback);
       if (!withTopic.includes(agenda) && !withTopic.includes(preparation))

@@ -22,6 +22,8 @@ import {
   localFields,
   localZone,
   meetingDescriptionTemplate,
+  meetingService,
+  meetingTypes,
   defaultMeetingTitle,
   meetingsPath,
   safeMeet,
@@ -75,32 +77,30 @@ const descriptionTemplate = meetingDescriptionTemplate(t);
 const form = reactive({
   meetingType: 'google_meet',
   title: '',
+  location: '',
   ...localFields(defaults, zone.value),
   duration: 30,
   email: props.contact.email || '',
   description: descriptionTemplate.text,
 });
-const whatsapp = computed(
-  () => (meeting.value?.meetingType ?? form.meetingType) === 'whatsapp'
+const meetingType = computed(
+  () => meeting.value?.meetingType ?? form.meetingType
 );
-const service = computed(() =>
-  whatsapp.value ? 'MEETINGS.WHATSAPP' : 'MEETINGS.SERVICE'
+const service = computed(() => meetingService(meetingType.value));
+const inPerson = computed(() => meetingType.value === 'in_person');
+const types = computed(() =>
+  meetingTypes.filter(type => type.value !== 'whatsapp' || props.canCall)
 );
-const serviceIcon = computed(() =>
-  whatsapp.value ? 'i-lucide-phone' : 'i-lucide-video'
-);
-const types = [
-  { value: 'google_meet', label: 'MEETINGS.SERVICE', icon: 'i-lucide-video' },
-  { value: 'whatsapp', label: 'MEETINGS.WHATSAPP', icon: 'i-lucide-phone' },
-];
+const descriptions = {
+  google_meet: descriptionTemplate.text,
+  whatsapp: descriptionTemplate.callText,
+  in_person: descriptionTemplate.inPersonText,
+};
 watch(
   () => form.meetingType,
-  value => {
-    const { callText } = descriptionTemplate;
-    if (value === 'whatsapp' && form.description === descriptionTemplate.text) {
-      form.description = callText;
-    } else if (value === 'google_meet' && form.description === callText) {
-      form.description = descriptionTemplate.text;
+  (value, previous) => {
+    if (form.description === descriptions[previous]) {
+      form.description = descriptions[value];
     }
   }
 );
@@ -163,6 +163,7 @@ function editTime() {
     localFields(new Date(meeting.value.startsAt), zone.value),
     {
       duration: meeting.value.duration,
+      location: meeting.value.location || '',
       description: meeting.value.description || '',
     }
   );
@@ -304,6 +305,7 @@ async function saveTime() {
       duration: form.duration,
       description: descriptionTemplate.forInvitation(form.description),
     };
+    if (inPerson.value) params.location = form.location.trim();
     if (mode.value === 'reschedule') {
       accept((await window.axios.patch(detailsUrl(), params)).data);
       if (!meeting.value.guestEmail) notice.value = t('MEETINGS.RESHARE');
@@ -384,7 +386,7 @@ function downloadCalendar() {
   );
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = whatsapp.value ? 'WhatsApp-call.ics' : 'Google-Meet.ics';
+  anchor.download = service.value.fileName;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -459,7 +461,7 @@ watch(meeting, scheduleRefresh);
                 ? 'i-lucide-file-text'
                 : frame === 'book'
                   ? 'i-lucide-calendar-plus'
-                  : serviceIcon
+                  : service.icon
             "
             class="size-5"
         /></span>
@@ -471,7 +473,7 @@ watch(meeting, scheduleRefresh);
                   ? 'MEETINGS.PRIVATE'
                   : frame === 'book'
                     ? 'MEETINGS.GOOGLE_CALENDAR'
-                    : service
+                    : service.label
               )
             }}
           </p>
@@ -543,14 +545,15 @@ watch(meeting, scheduleRefresh);
           @submit.prevent="saveTime"
         >
           <fieldset
-            v-if="mode === 'book' && canCall"
-            class="grid grid-cols-2 gap-1 rounded-xl bg-n-alpha-2 p-1"
+            v-if="mode === 'book'"
+            class="grid gap-1 rounded-xl bg-n-alpha-2 p-1"
+            :class="canCall ? 'grid-cols-3' : 'grid-cols-2'"
           >
             <legend class="sr-only">{{ t('MEETINGS.TYPE') }}</legend>
             <label
               v-for="type in types"
               :key="type.value"
-              class="!m-0 flex cursor-pointer items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-n-brand"
+              class="!m-0 flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-xs sm:flex-row sm:gap-2 sm:text-sm font-medium focus-within:ring-2 focus-within:ring-n-brand"
               :class="
                 form.meetingType === type.value
                   ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
@@ -622,6 +625,18 @@ watch(meeting, scheduleRefresh);
               </select>
             </label>
           </div>
+          <label v-if="inPerson" class="text-sm font-medium">
+            {{ t('MEETINGS.ADDRESS') }}
+            <textarea
+              v-model="form.location"
+              name="location"
+              rows="2"
+              required
+              maxlength="500"
+              class="mt-1 !mb-0 !h-auto w-full"
+              :placeholder="t('MEETINGS.ADDRESS_PLACEHOLDER')"
+            />
+          </label>
           <template v-if="mode === 'book'">
             <label class="text-sm font-medium"
               >{{ t('MEETINGS.GUEST') }}
@@ -648,13 +663,17 @@ watch(meeting, scheduleRefresh);
             {{ t('MEETINGS.DESCRIPTION') }}
             <textarea
               v-model="form.description"
-              rows="7"
+              :rows="inPerson ? 2 : 7"
               maxlength="4000"
               class="meeting-description mt-1 w-full !mb-0"
               :placeholder="t('MEETINGS.AGENDA')"
             />
             <small class="block font-normal text-n-slate-11">{{
-              t(whatsapp ? 'MEETINGS.CALL_HELP' : 'MEETINGS.DESCRIPTION_HELP')
+              t(
+                meetingType === 'whatsapp'
+                  ? 'MEETINGS.CALL_HELP'
+                  : 'MEETINGS.DESCRIPTION_HELP'
+              )
             }}</small>
           </label>
         </form>
@@ -671,6 +690,23 @@ watch(meeting, scheduleRefresh);
           <div
             class="grid gap-2 rounded-xl border border-n-weak bg-n-alpha-1 p-3 text-sm"
           >
+            <div v-if="inPerson" class="flex items-start gap-2">
+              <span class="i-lucide-map-pin mt-0.5 size-4 shrink-0" />
+              <a
+                v-if="meeting.location"
+                :href="
+                  'https://www.google.com/maps/search/?api=1&query=' +
+                  encodeURIComponent(meeting.location)
+                "
+                target="_blank"
+                rel="noopener noreferrer"
+                class="min-w-0 whitespace-pre-line break-words text-n-blue-11 hover:underline"
+                :title="t('MEETINGS.MAPS')"
+              >
+                {{ meeting.location }}
+              </a>
+              <span v-else>{{ t('MEETINGS.MISSING_ADDRESS') }}</span>
+            </div>
             <div class="flex gap-2">
               <span class="i-lucide-user-round size-4 shrink-0" /><span
                 class="break-all"
@@ -726,9 +762,12 @@ watch(meeting, scheduleRefresh);
                 />
               </div>
             </template>
-            <span v-else-if="!whatsapp" class="text-sm text-n-slate-11">{{
-              t('MEETINGS.ABSENT_LINK')
-            }}</span>
+            <span
+              v-else-if="meetingType === 'google_meet'"
+              class="text-sm text-n-slate-11"
+            >
+              {{ t('MEETINGS.ABSENT_LINK') }}
+            </span>
             <div
               v-if="googleCalendarUrl || meeting.calendarFile"
               class="mt-3 rounded-xl border border-n-weak p-3"
@@ -878,7 +917,7 @@ watch(meeting, scheduleRefresh);
             sm
             blue
             :is-loading="busy"
-            :disabled="busy"
+            :disabled="busy || (inPerson && !form.location.trim())"
             :label="t(mode === 'book' ? 'MEETINGS.BOOK' : 'MEETINGS.SAVE')"
           />
         </template>

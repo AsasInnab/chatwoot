@@ -40,7 +40,7 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
     @meeting.with_lock do
       raise Meetings::GoogleCalendar::Error if @meeting.status == 'cancelled'
 
-      @meeting.assign_attributes(booking_params.slice(:starts_at, :duration, :description))
+      @meeting.assign_attributes(booking_params.slice(:starts_at, :duration, :description, :location))
       @meeting.validate!
       apply_event!(client.reschedule(@meeting))
     end
@@ -70,7 +70,7 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   end
 
   def booking_params
-    params.permit(:meeting_type, :title, :starts_at, :duration, :description, :guest_email).tap do |values|
+    params.permit(:meeting_type, :location, :title, :starts_at, :duration, :description, :guest_email).tap do |values|
       values[:guest_email] = values[:guest_email].to_s.strip.presence if values.key?(:guest_email)
     end
   end
@@ -94,10 +94,11 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
     return mark_cancelled! if event['status'] == 'cancelled'
 
     @meeting.description = event['description'].to_s if event.key?('description')
-    if @meeting.whatsapp?
-      @meeting.assign_attributes(status: 'scheduled', meet_url: nil)
-    else
+    if @meeting.google_meet?
       apply_conference!(event)
+    else
+      @meeting.location = event['location'] if @meeting.in_person?
+      @meeting.assign_attributes(status: 'scheduled', meet_url: nil)
     end
     sync_time(event)
     @meeting.save!(validate: false)

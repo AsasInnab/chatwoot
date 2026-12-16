@@ -34,6 +34,24 @@ RSpec.describe Meetings::GoogleCalendar do
     client.create(meeting)
   end
 
+  it 'invites the guest and host to a physical location without a conference and notifies them of a move' do
+    meeting.assign_attributes(meeting_type: 'in_person', location: 'Office 9, SCBD', host_email: 'host@example.net')
+    meeting.save!
+    query = { conferenceDataVersion: '1', sendUpdates: 'all' }
+    attendees = [{ 'email' => meeting.guest_email }, { 'email' => meeting.host_email }]
+    body = hash_including('location' => meeting.location, 'attendees' => attendees)
+    creation = stub_request(:post, url).with(query: query, body: body) do |request|
+      !JSON.parse(request.body).key?('conferenceData')
+    end
+    client.create(meeting)
+    expect(creation).to have_been_requested.once
+
+    meeting.location = 'Office 10, SCBD'
+    change = stub_request(:patch, "#{url}/#{meeting.event_id}").with(query: query, body: hash_including('location' => meeting.location))
+    client.reschedule(meeting)
+    expect(change).to have_been_requested.once
+  end
+
   it 'retrieves the matching event if Google already received the booking' do
     stub_request(:post, url).with(query: hash_including('sendUpdates' => 'all')).to_return(status: 409)
     stub_request(:get, "#{url}/#{meeting.event_id}")

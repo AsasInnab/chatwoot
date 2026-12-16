@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_13_010100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_16_152941) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -892,6 +892,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_13_010100) do
     t.datetime "updated_at", null: false
     t.string "meeting_type", default: "google_meet", null: false
     t.uuid "invitation_token", default: -> { "gen_random_uuid()" }, null: false
+    t.text "location"
     t.index ["conversation_id", "request_key"], name: "index_conversation_meetings_on_conversation_id_and_request_key", unique: true
     t.index ["conversation_id"], name: "index_conversation_meetings_on_conversation_id"
     t.index ["invitation_token"], name: "index_conversation_meetings_on_invitation_token", unique: true

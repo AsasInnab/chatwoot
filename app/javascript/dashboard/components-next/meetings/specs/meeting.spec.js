@@ -38,7 +38,14 @@ describe('meeting invitation description', () => {
     locale: 'en',
     messages: { en: messages },
   }).global;
-  const { text, callText, forInvitation } = meetingDescriptionTemplate(t);
+  const { text, callText, inPersonText, forInvitation } =
+    meetingDescriptionTemplate(t);
+
+  it('describes the visit without a video call or notetaker', () => {
+    expect(forInvitation(inPersonText)).toBe(
+      'We look forward to meeting you in person to discuss your priorities.'
+    );
+  });
 
   it('personalizes WhatsApp calls and keeps unfilled topic prompts out of invitations', () => {
     const closing =

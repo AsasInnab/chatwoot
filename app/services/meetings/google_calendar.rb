@@ -38,10 +38,10 @@ class Meetings::GoogleCalendar
       extendedProperties: { private: { chatwootMeeting: meeting.event_id } },
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: ConversationMeeting::REMINDER_MINUTES }] }
     )
-    if meeting.whatsapp?
-      body[:location] = 'WhatsApp call'
-    else
+    if meeting.google_meet?
       body[:conferenceData] = { createRequest: { requestId: meeting.event_id, conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+    else
+      body[:location] = meeting.calendar_location
     end
     call(:post, events_url(meeting), body)
   rescue Duplicate
@@ -56,7 +56,9 @@ class Meetings::GoogleCalendar
   end
 
   def reschedule(meeting)
-    call(:patch, event_url(meeting), attributes(meeting).slice(:start, :end, :description))
+    changes = attributes(meeting).slice(:start, :end, :description)
+    changes[:location] = meeting.location if meeting.will_save_change_to_location? && meeting.in_person?
+    call(:patch, event_url(meeting), changes)
   end
 
   def cancel(meeting)
