@@ -6,7 +6,7 @@ class ConversationMeeting < ApplicationRecord
 
   validates :meeting_type, inclusion: { in: %w[google_meet whatsapp in_person] }
   validates :location, presence: true, length: { maximum: 500 }, if: :in_person?
-  validates :location, absence: true, unless: :in_person?
+  validates :location, absence: true, if: -> { google_meet? || whatsapp? }
   validates :description, length: { maximum: 4000 }
   validates :title, presence: true, length: { maximum: 160 }
   validates :request_key, format: { with: /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i }
@@ -66,6 +66,6 @@ class ConversationMeeting < ApplicationRecord
   private
 
   def future_time
-    errors.add(:starts_at, :invalid) unless starts_at && starts_at > Time.current
+    errors.add(:starts_at, :invalid) if starts_at && starts_at <= Time.current
   end
 end

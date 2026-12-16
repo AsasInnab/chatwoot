@@ -129,7 +129,35 @@ en:
     sessions:
       cannot_revoke_current: You cannot revoke the current session.
 
+  activerecord:
+    attributes:
+      conversation_meeting:
+        starts_at: Start time
+    errors:
+      models:
+        conversation_meeting:
+          attributes:
+            location:
+              blank: "is required for in-person meetings. Provide the venue or street address"
+              present: "is only allowed for in_person meetings"
+            meeting_type:
+              inclusion: "must be google_meet, whatsapp, or in_person. For in_person, include location"
+            request_key:
+              invalid: "must be a UUID v4"
+            starts_at:
+              blank: "must be a valid date and time"
+              invalid: "must be in the future"
+            duration:
+              not_a_number: "must be between 1 and 1440 minutes"
+              not_an_integer: "must be a whole number of minutes"
+            guest_email:
+              invalid: "must be a valid email address or left blank"
   errors:
+    meetings:
+      calendar_required: "Connect a Google Calendar to this account before booking a meeting."
+      calendar_error: "Google Calendar could not confirm the change. Check the connection and try again."
+      cancelled: "This meeting has been cancelled and cannot be edited."
+      invalid: "The meeting could not be saved. Check the meeting details and try again."
     installation_config:
       invalid_dpa_signing_url: 'DPA Signing URL must be an HTTPS link to %{host}.'
     bandwidth:

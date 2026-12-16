@@ -8,8 +8,9 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
     connection = account_calendar
     return render_error('calendar_required', :unprocessable_entity) unless connection
 
-    @meeting = ConversationMeeting.create_or_find_by!(conversation: @conversation, request_key: params.require(:request_key)) do |row|
-      row.assign_attributes(booking_params)
+    attributes = booking_params
+    @meeting = ConversationMeeting.create_or_find_by!(conversation: @conversation, request_key: attributes.delete(:request_key)) do |row|
+      row.assign_attributes(attributes)
       row.calendar_email = connection.calendar_email
       row.host_email = connection.host_email.presence || connection.calendar_email
     end
@@ -70,7 +71,7 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
   end
 
   def booking_params
-    params.permit(:meeting_type, :location, :title, :starts_at, :duration, :description, :guest_email).tap do |values|
+    params.permit(:request_key, :meeting_type, :location, :title, :starts_at, :duration, :description, :guest_email).tap do |values|
       values[:guest_email] = values[:guest_email].to_s.strip.presence if values.key?(:guest_email)
     end
   end
@@ -141,11 +142,14 @@ class Api::V1::Accounts::Conversations::MeetingsController < Api::V1::Accounts::
     render_error('calendar_error', :bad_gateway)
   end
 
-  def invalid_meeting
-    render_error('invalid', :unprocessable_entity)
+  def invalid_meeting(exception)
+    return render_error('invalid', :unprocessable_entity) unless exception.record.is_a?(ConversationMeeting)
+
+    errors = exception.record.errors
+    render json: { error: 'invalid', message: "#{errors.full_messages.join('. ')}.", errors: errors.to_hash }, status: :unprocessable_entity
   end
 
   def render_error(code, status)
-    render json: { error: code }, status: status
+    render json: { error: code, message: I18n.t("errors.meetings.#{code}") }, status: status
   end
 end
